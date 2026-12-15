@@ -88,8 +88,8 @@ const dabKey = (d: BrushDab | undefined) => (d ? `${d.x},${d.y},${d.r},${d.erase
 function dabEq(d: BrushDab, e: Cached) { return (e as Cached & { last?: string }).last === dabKey(d); }
 
 /** Постачальник растрів для Renderer.rasterFor: пензлі + AI-растри (з зовнішнього кешу). */
-export function makeRasterProvider(ren: { full: { w: number; h: number }; analysisStats: Analysis | null; layerOf: Map<string, number> },
-  ai?: (r: Recipe, compId: string, target: string, w: number, h: number) => Uint8Array | null) {
+export function makeRasterProvider<R extends { full: { w: number; h: number }; analysisStats: Analysis | null; layerOf: Map<string, number> }>(ren: R,
+  ai?: (ren: R, r: Recipe, compId: string, target: string, w: number, h: number) => Uint8Array | null) {
   const cache = new BrushCache();
   return (r: Recipe) => {
     const comps = r.masks.slice(0, 8).flatMap((m) => m.comps.slice(0, 8)).filter((c) => c.type === 'brush' || c.type === 'ai');
@@ -102,7 +102,7 @@ export function makeRasterProvider(ren: { full: { w: number; h: number }; analys
         const e = cache.get(c, w, h, ren.analysisStats);
         ren.layerOf.set(c.id, layers.length); layers.push(e.u8); keys.push(c.id + ':' + e.ver);
       } else if (c.type === 'ai' && ai) {
-        const px = ai(r, c.id, c.target, w, h);
+        const px = ai(ren, r, c.id, c.target, w, h);
         if (px) { ren.layerOf.set(c.id, layers.length); layers.push(px); keys.push(c.id + ':' + c.target + ':' + w + JSON.stringify(r.orient) + JSON.stringify(r.geometry)); }
       }
     }

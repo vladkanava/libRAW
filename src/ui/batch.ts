@@ -5,7 +5,7 @@ import { exportImage, type ExportOpts } from '../io/export';
 import { ensureLut } from '../store/presets';
 import type { Photo } from '../store/db';
 import { makeRasterProvider } from '../core/brush';
-import { aiRaster } from './ai';
+import { aiRaster, prepareAI } from './ai';
 
 let ren: Renderer | null = null;
 let loadedId = '';
@@ -21,6 +21,7 @@ async function load(p: Photo, blob: Blob, maxEdge: number) {
   const d = await decodeProxy(blob, p.name, maxEdge);
   const tex = d.linear16 ? r.makeSourceTexLinear(d.linear16, d.pw, d.ph) : r.makeSourceTex(d.pixels, d.pw, d.ph);
   r.setSource(tex, d.pw, d.ph, { w: d.fullW, h: d.fullH });
+  r.sourceId = p.id;
   loadedId = key;
   return r;
 }
@@ -28,6 +29,7 @@ async function load(p: Photo, blob: Blob, maxEdge: number) {
 export async function renderThumb(p: Photo, blob: Blob): Promise<{ px: Uint8Array; w: number; h: number }> {
   const r = await load(p, blob, 1024);
   await ensureLut(r, p.recipe);
+  await prepareAI(r, p.recipe);
   const [W, H] = r.outDims(p.recipe);
   const s = Math.min(1, 480 / Math.max(W, H));
   const w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
@@ -38,6 +40,7 @@ export async function renderThumb(p: Photo, blob: Blob): Promise<{ px: Uint8Arra
 export async function exportPhoto(p: Photo, blob: Blob, o: ExportOpts, progress?: (f: number) => void): Promise<File> {
   const r = await load(p, blob, 4096);
   await ensureLut(r, p.recipe);
+  await prepareAI(r, p.recipe);
   return exportImage(r, p.recipe, blob, p.name, p.meta, o, (f) => progress?.(f));
 }
 

@@ -122,6 +122,8 @@ export class Renderer {
   maxTex = 4096;
   p3Canvas = false;
   lost = false;
+  /** Ідентифікатор поточного джерела (фото) — для кешу AI-масок. */
+  sourceId = '';
   onRestored: (() => void) | null = null;
   rasterFor: ((r: Recipe) => { layers: (Uint8Array | null)[]; w: number; h: number; key: string } | null) | null = null;
   private rasterKey = '';

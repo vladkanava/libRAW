@@ -10,7 +10,7 @@ import { PANELS, type PanelCtx } from './panels';
 import { openExportSheet } from './exportSheet';
 import { ensureLut } from '../store/presets';
 import { makeRasterProvider } from '../core/brush';
-import { aiRaster } from './ai';
+import { aiRaster, onAIReady } from './ai';
 
 export interface EditorHost {
   getBlob(id: string): Promise<Blob | null>;
@@ -69,6 +69,7 @@ export class Editor {
       h('div', { class: 'editor' }, this.stage, h('div', { class: 'dock' }, this.panelEl, this.tabsEl)));
     this.buildTabs();
     this.bindStage();
+    onAIReady(() => { if (this.ready) { this.requestRender(); if (this.tool === 'masks') this.refreshPanel(); } });
     new ResizeObserver(() => this.resize()).observe(this.stage);
   }
 
@@ -132,6 +133,7 @@ export class Editor {
     const d = await decodeProxy(blob, this.photo.name, ren.maxTex);
     const tex = d.linear16 ? ren.makeSourceTexLinear(d.linear16, d.pw, d.ph) : ren.makeSourceTex(d.pixels, d.pw, d.ph);
     ren.setSource(tex, d.pw, d.ph, { w: d.fullW, h: d.fullH });
+    ren.sourceId = this.photo.id;
     if (this.photo.w !== d.fullW || this.photo.h !== d.fullH) { this.photo.w = d.fullW; this.photo.h = d.fullH; }
   }
 
