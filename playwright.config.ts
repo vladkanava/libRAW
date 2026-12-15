@@ -6,7 +6,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   use: {
-    baseURL: 'http://localhost:4173/libRAW/',
+    baseURL: process.env.BASE_URL ?? 'http://localhost:4173/libRAW/',
     viewport: { width: 440, height: 956 },
     deviceScaleFactor: 3,
     hasTouch: true,
