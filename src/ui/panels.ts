@@ -146,4 +146,5 @@ export const detailPanel: PanelDef = {
   },
 };
 
-export const PANELS: PanelDef[] = [lightPanel, colorPanel, effectsPanel, detailPanel];
+import { presetsPanel } from './presetsPanel';
+export const PANELS: PanelDef[] = [presetsPanel, lightPanel, colorPanel, effectsPanel, detailPanel];

@@ -8,6 +8,7 @@ import { decodeProxy } from '../io/decode';
 import type { Photo } from '../store/db';
 import { PANELS, type PanelCtx } from './panels';
 import { openExportSheet } from './exportSheet';
+import { ensureLut } from '../store/presets';
 
 export interface EditorHost {
   getBlob(id: string): Promise<Blob | null>;
@@ -15,6 +16,8 @@ export interface EditorHost {
   updateThumb(p: Photo, px: Uint8Array, w: number, h: number): Promise<void>;
   back(): void;
   editorMenu(ed: Editor): void;
+  batchApplyPreset?(p: import('../core/presets').Preset): void;
+  neighbors?(id: string): [Photo | null, Photo | null];
 }
 
 interface Hist { label: string; r: Recipe }
@@ -36,6 +39,7 @@ export class Editor {
   stageHandler: { down?(e: PointerEvent, p: [number, number]): boolean; move?(e: PointerEvent, p: [number, number]): void; up?(e: PointerEvent, p: [number, number]): void } | null = null;
   onRecipeChange: (() => void) | null = null;
   ready = false;
+  presetSession: { preset: import('../core/presets').Preset; base: Recipe; amount: number } | null = null;
 
   constructor(public host: EditorHost) {
     this.canvas = h('canvas', { 'aria-label': 'Фото' });
@@ -67,6 +71,7 @@ export class Editor {
     this.recipe = normalizeRecipe(photo.recipe);
     this.history = [{ label: 'Відкрито', r: cloneRecipe(this.recipe) }]; this.hi = 0;
     this.view = { zoom: 1, panX: 0, panY: 0 };
+    this.presetSession = null;
     this.updateUndo();
     this.msg.textContent = 'Завантаження фото…'; this.msg.classList.remove('hidden');
     try {
@@ -75,6 +80,7 @@ export class Editor {
         this.ren.onRestored = () => { this.reloadSource().then(() => this.requestRender()); };
       }
       await this.reloadSource();
+      await ensureLut(this.ren, this.recipe);
       this.msg.classList.add('hidden');
       this.ready = true;
       this.selectTool(this.tool);
@@ -160,7 +166,7 @@ export class Editor {
   setRecipe(r: Recipe, label: string) { this.recipe = normalizeRecipe(r); this.commit(label); this.refreshPanel(); }
   undo() { if (this.hi > 0) { this.hi--; this.recipe = cloneRecipe(this.history[this.hi].r); this.afterJump(); } }
   redo() { if (this.hi < this.history.length - 1) { this.hi++; this.recipe = cloneRecipe(this.history[this.hi].r); this.afterJump(); } }
-  private afterJump() { this.updateUndo(); this.refreshPanel(); this.requestRender(); this.scheduleSave(); this.onRecipeChange?.(); }
+  private afterJump() { if (this.ren) void ensureLut(this.ren, this.recipe).then((c) => c && this.requestRender()); this.updateUndo(); this.refreshPanel(); this.requestRender(); this.scheduleSave(); this.onRecipeChange?.(); }
   updateUndo() { this.undoBtn.disabled = this.hi <= 0; this.redoBtn.disabled = this.hi >= this.history.length - 1; }
   openHistory() {
     sheet('Історія', (b, close) => {
