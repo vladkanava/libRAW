@@ -54,7 +54,9 @@ uniform vec2 uQAsp;     // аспект кадру q (ow, oh)/max
 uniform int uSpotN;
 uniform vec4 uSpA[24];  // x,y,r,feather (q)
 uniform vec4 uSpB[24];  // sx,sy,opacity,mode(0 heal,1 clone,2 remove)
-uniform vec4 uSpC[24];  // зсув кольору (лін.)
+uniform vec4 uSpC[24];  // множник кольору (сталий член)
+uniform vec4 uSpD[24];  // градієнт множника по x (на радіус)
+uniform vec4 uSpE[24];  // градієнт множника по y
 uniform int uFullFrame; // 1 → q = uv (аналіз усього кадру)
 out vec4 o;
 
@@ -100,7 +102,11 @@ void main(){
     if (d < 1.0) {
       float a = (1.0 - smoothstep(1.0 - max(A.w, 0.02), 1.0, d)) * B.z;
       vec3 s = sampleQ(q + (B.xy - A.xy));
-      if (B.w != 1.0) s = max(s * uSpC[i].rgb, vec3(0.0));
+      if (B.w != 1.0) {
+        vec2 dd = (q - A.xy) * uQAsp / max(A.z, 1e-5);
+        vec3 g = clamp(uSpC[i].rgb + uSpD[i].rgb * dd.x + uSpE[i].rgb * dd.y, vec3(0.25), vec3(4.0));
+        s = max(s * g, vec3(0.0));
+      }
       c = mix(c, s, a);
     }
   }

@@ -130,3 +130,4 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: #ddd; padding: 0
 .comp .cmode { width: 14px; text-align: center; color: var(--tx2); }
 .comp .cname { flex: 1; font-size: 14px; }
 .txtbtn.sm { height: 28px; padding: 0 10px; font-size: 13px; }
+.txtbtn.danger { color: var(--danger); }

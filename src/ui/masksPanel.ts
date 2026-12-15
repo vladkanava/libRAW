@@ -33,7 +33,7 @@ export function cToQ(ed: Editor, p: [number, number]): [number, number] | null {
   return applyM(cropMatrix(ed.recipe, ow, oh), u[0], u[1]);
 }
 /** Пікселів канви на одиницю «довгого боку» q-кадру. */
-function pxPerLong(ed: Editor): number {
+export function pxPerLong(ed: Editor): number {
   const a = qToC(ed, [0.5, 0.5]); const [ax, ay] = qAsp(ed);
   const b = qToC(ed, [0.5 + 0.1 / ax, 0.5]); void ay;
   return Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.1;

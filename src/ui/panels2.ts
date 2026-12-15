@@ -18,7 +18,7 @@ let curveMode: 'point' | 'param' = 'point';
 let curveCh: Ch = 'rgb';
 const CH_COL: Record<Ch, string> = { rgb: '#e6e6e6', r: '#e05555', g: '#55c055', b: '#5a8ae6' };
 
-function seg<T extends string>(items: [T, string][], cur: T, on: (v: T) => void, label: string) {
+export function seg<T extends string>(items: [T, string][], cur: T, on: (v: T) => void, label: string) {
   return h('div', { class: 'seg', role: 'group', 'aria-label': label }, ...items.map(([v, l]) =>
     h('button', { class: v === cur ? 'on' : '', 'aria-pressed': String(v === cur), onclick: () => on(v) }, l)));
 }

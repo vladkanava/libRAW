@@ -1,7 +1,7 @@
 import * as SH from './shaders';
 import type { Recipe, Mask } from '../core/recipe';
 import { buildCurveRow, buildMaskCurveRow, isIdentityCurve, LUT_SIZE } from '../core/curves';
-import { cropMatrix, orientMatrix, uprightMatrix, orientedDims, outputDims, k1Of, uToS } from '../core/geometry';
+import { cropMatrix, orientMatrix, uprightMatrix, orientedDims, outputDims, k1Of, uToS, qToS } from '../core/geometry';
 import { wbMatrix, mul, type Mat3, type Vec3, p3ToOklab, oklabToP3, SRGB_TO_P3, apply, inv, toLinear, IDENT } from '../core/color';
 
 type Tex = { t: WebGLTexture; w: number; h: number; fmt: number; fb?: WebGLFramebuffer };
@@ -310,6 +310,16 @@ export class Renderer {
     const L = 1024; const sc = Math.min(1, L / Math.max(ow, oh));
     const aw = Math.max(8, Math.round(ow * sc)), ah = Math.max(8, Math.round(oh * sc));
     const A = this.tex('aA', aw, ah, 1);
+    // статистика до відновлення (для тонового узгодження й пошуку джерела)
+    const preKey = JSON.stringify([r.orient, r.geometry, r.optics.distortion, r.optics.ca, r.optics.vignette, r.optics.vignetteMid, this.full, this.src.w]);
+    if (preKey !== this.preHealKey) {
+      this.preHealKey = preKey; this.healGains.clear();
+      this.geometryPass({ ...r, heal: [] }, A, { x0: 0, y0: 0, w: aw, h: ah, fullW: aw, fullH: ah }, { tex: this.src.tex, win: [0, 0, 1, 1] }, true);
+      const pre = new Float32Array(aw * ah * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo(A));
+      gl.readPixels(0, 0, aw, ah, gl.RGBA, gl.FLOAT, pre);
+      this.preHealStats = { rgb: pre, w: aw, h: ah };
+    }
     this.geometryPass(r, A, { x0: 0, y0: 0, w: aw, h: ah, fullW: aw, fullH: ah }, { tex: this.src.tex, win: [0, 0, 1, 1] }, true);
     const P = this.tex('aP', aw, ah, 1);
     const texel = [1 / aw, 1 / ah];
@@ -377,44 +387,87 @@ export class Renderer {
       const spots = r.heal.slice(0, 24);
       p.i('uSpotN', spots.length);
       if (spots.length) {
-        const A = new Float32Array(96), B = new Float32Array(96), C = new Float32Array(96);
+        const A = new Float32Array(96), B = new Float32Array(96), C = new Float32Array(96), D = new Float32Array(96), E = new Float32Array(96);
         spots.forEach((s, i) => {
           A.set([s.x, s.y, s.r, s.feather / 100], i * 4);
           B.set([s.sx, s.sy, s.opacity / 100, s.mode === 'clone' ? 1 : s.mode === 'heal' ? 0 : 2], i * 4);
           const g = this.healGain(s);
-          C.set([g[0], g[1], g[2], 0], i * 4);
+          C.set([...g[0], 0], i * 4); D.set([...g[1], 0], i * 4); E.set([...g[2], 0], i * 4);
         });
-        p.f4v('uSpA', A); p.f4v('uSpB', B); p.f4v('uSpC', C);
+        p.f4v('uSpA', A); p.f4v('uSpB', B); p.f4v('uSpC', C); p.f4v('uSpD', D); p.f4v('uSpE', E);
       }
     });
   }
 
-  /** Множник кольору для відновлення: відношення середніх кілець цілі й джерела (з аналізу). */
-  healGains = new Map<string, Vec3>();
-  private healGain(s: Recipe['heal'][number]): Vec3 {
-    if (s.mode === 'clone') return [1, 1, 1];
+  /** Тонове узгодження для відновлення: множник кольору як лінійна функція зсуву від центру плями
+   *  (g = a + b·dx + c·dy, dx,dy у радіусах), підігнаний за відношенням кілець цілі й джерела. */
+  healGains = new Map<string, [Vec3, Vec3, Vec3]>();
+  private preHealKey = '';
+  private healGain(s: Recipe['heal'][number]): [Vec3, Vec3, Vec3] {
+    const one: [Vec3, Vec3, Vec3] = [[1, 1, 1], [0, 0, 0], [0, 0, 0]];
+    if (s.mode === 'clone') return one;
     const k = `${s.x},${s.y},${s.sx},${s.sy},${s.r}`;
     const g = this.healGains.get(k);
     if (g) return g;
     const st = this.preHealStats;
-    if (!st) return [1, 1, 1];
-    const ring = (cx: number, cy: number) => {
-      let r = 0, gg = 0, b = 0, n = 0;
-      const [w, h] = [st.w, st.h]; const mx = Math.max(w, h);
-      const rad = s.r * mx;
-      for (let a = 0; a < 32; a++) {
-        for (const f of [0.75, 0.95, 1.15]) {
-          const x = Math.round(cx * w + Math.cos(a / 32 * Math.PI * 2) * rad * f), y = Math.round(cy * h + Math.sin(a / 32 * Math.PI * 2) * rad * f);
-          if (x < 0 || y < 0 || x >= w || y >= h) continue;
-          const i = (y * w + x) * 4; r += st.rgb[i]; gg += st.rgb[i + 1]; b += st.rgb[i + 2]; n++;
-        }
-      }
-      return n ? [r / n, gg / n, b / n] : [1, 1, 1];
+    if (!st) return one;
+    const { w, h } = st; const mx = Math.max(w, h); const rad = s.r * mx;
+    const px = (x: number, y: number, c: number) => {
+      const xi = Math.min(w - 1, Math.max(0, Math.round(x))), yi = Math.min(h - 1, Math.max(0, Math.round(y)));
+      return st.rgb[(yi * w + xi) * 4 + c];
     };
-    const d = ring(s.x, s.y), sr = ring(s.sx, s.sy);
-    const res: Vec3 = [0, 1, 2].map((i) => Math.min(4, Math.max(0.25, (d[i] + 1e-4) / (sr[i] + 1e-4)))) as Vec3;
+    const a: Vec3 = [0, 0, 0], b: Vec3 = [0, 0, 0], c: Vec3 = [0, 0, 0]; let n = 0, sxx = 0;
+    const N = 40;
+    for (let i = 0; i < N; i++) {
+      const an = (i / N) * Math.PI * 2; const dx = Math.cos(an), dy = Math.sin(an);
+      for (const f of [1.0, 1.2]) {
+        const tx = s.x * w + dx * rad * f, ty = s.y * h + dy * rad * f, sx = s.sx * w + dx * rad * f, sy = s.sy * h + dy * rad * f;
+        if (tx < 0 || ty < 0 || tx >= w || ty >= h || sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+        for (let ch = 0; ch < 3; ch++) {
+          // середнє 3×3 зменшує шум
+          let tv = 0, sv = 0; for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { tv += px(tx + ox, ty + oy, ch); sv += px(sx + ox, sy + oy, ch); }
+          const ratio = Math.min(4, Math.max(0.25, (tv / 9 + 2e-3) / (sv / 9 + 2e-3)));
+          a[ch] += ratio; b[ch] += ratio * dx * f; c[ch] += ratio * dy * f;
+        }
+        n++; sxx += (dx * f) ** 2;
+      }
+    }
+    if (!n) return one;
+    const res: [Vec3, Vec3, Vec3] = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (let ch = 0; ch < 3; ch++) { res[0][ch] = a[ch] / n; res[1][ch] = b[ch] / sxx; res[2][ch] = c[ch] / sxx; }
     this.healGains.set(k, res);
     return res;
+  }
+
+  /** Автоматичний вибір джерела: місце поруч, де кільце навколо найкраще збігається з кільцем навколо цілі
+   *  (структура яскравості + тон), джерело не перекриває ціль і лежить у кадрі. */
+  findHealSource(x: number, y: number, r: number, exclude: [number, number][] = []): [number, number] {
+    const st = this.preHealStats;
+    const { w, h } = st ?? { w: 1, h: 1 }; const mx = Math.max(w, h); const ax = w / mx, ay = h / mx;
+    const fallback: [number, number] = [Math.min(1 - r / ax, Math.max(r / ax, x + 2.5 * r / ax)), y];
+    if (!st) return fallback;
+    const rad = r * mx;
+    const lum = (px: number, py: number) => {
+      const xi = Math.min(w - 1, Math.max(0, Math.round(px))), yi = Math.min(h - 1, Math.max(0, Math.round(py)));
+      const i = (yi * w + xi) * 4; return Math.sqrt(Math.max(0, 0.23 * st.rgb[i] + 0.69 * st.rgb[i + 1] + 0.08 * st.rgb[i + 2]));
+    };
+    const N = 48; const rings = [1.1, 1.35, 1.7];
+    const ring = (cx: number, cy: number) => { const v: number[] = []; for (const f of rings) for (let i = 0; i < N; i++) { const an = (i / N) * Math.PI * 2; v.push(lum(cx + Math.cos(an) * rad * f, cy + Math.sin(an) * rad * f)); } return v; };
+    const T = ring(x * w, y * h); const tm = T.reduce((p, q) => p + q, 0) / T.length;
+    let best = Infinity; let bp = fallback;
+    for (const d of [2.3, 3, 4, 5.5, 7.5]) for (let k = 0; k < 32; k++) {
+      const an = (k / 32) * Math.PI * 2;
+      const cx = x * w + Math.cos(an) * rad * d, cy = y * h + Math.sin(an) * rad * d;
+      const m = rad * 1.8;
+      if (cx < m || cy < m || cx > w - m || cy > h - m) continue;
+      const qx = cx / w, qy = cy / h;
+      if (exclude.some(([ex, ey]) => Math.hypot((ex - qx) * ax, (ey - qy) * ay) < r * 0.5)) continue;
+      const S = ring(cx, cy); const sm = S.reduce((p, q) => p + q, 0) / S.length;
+      let e = 0; for (let i = 0; i < S.length; i++) { const dd = (T[i] - tm) - (S[i] - sm); e += dd * dd; }
+      e = e / S.length + 0.3 * (tm - sm) ** 2 + 0.00002 * d * d; // структура, тон, невелика перевага ближчим
+      if (e < best) { best = e; bp = [qx, qy]; }
+    }
+    return bp;
   }
   preHealStats: { rgb: Float32Array; w: number; h: number } | null = null;
 
@@ -649,12 +702,19 @@ export class Renderer {
     };
     for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) add([x0 + (x1 - x0) * i / N, y0 + (y1 - y0) * j / N]);
     // плями відновлення можуть брати пікселі з інших місць
-    for (const s of r.heal) {
-      const d = 0.02 + s.r * 1.5;
-      for (const [x, y] of [[s.sx - d, s.sy - d], [s.sx + d, s.sy + d], [s.x - d, s.y - d], [s.x + d, s.y + d]] as [number, number][]) {
-        // q → s через uToS з rect u важко; беремо грубо: включаємо, якщо пляма перетинає плитку
-        void x; void y;
+    const [ow, oh] = orientedDims(r, this.full.w, this.full.h); const qm = Math.max(ow, oh);
+    const sBox = (cx: number, cy: number, rr: number) => {
+      const dx = rr * qm / ow * 1.3, dy = rr * qm / oh * 1.3; let a = 1, b = 1, c = 0, d = 0;
+      for (const [x, y] of [[cx - dx, cy - dy], [cx + dx, cy - dy], [cx - dx, cy + dy], [cx + dx, cy + dy], [cx, cy]] as [number, number][]) {
+        const p = qToS(r, this.full.w, this.full.h, [x, y]); a = Math.min(a, p[0]); b = Math.min(b, p[1]); c = Math.max(c, p[0]); d = Math.max(d, p[1]);
       }
+      return [a, b, c, d];
+    };
+    for (const s of r.heal) {
+      const t = sBox(s.x, s.y, s.r);
+      if (t[2] < minx || t[0] > maxx || t[3] < miny || t[1] > maxy) continue; // пляма не торкається плитки
+      const so = sBox(s.sx, s.sy, s.r);
+      minx = Math.min(minx, so[0]); miny = Math.min(miny, so[1]); maxx = Math.max(maxx, so[2]); maxy = Math.max(maxy, so[3]);
     }
     const pad = 4 / Math.max(this.full.w, this.full.h);
     return [Math.max(0, minx - pad), Math.max(0, miny - pad), Math.min(1, maxx + pad), Math.min(1, maxy + pad)];
