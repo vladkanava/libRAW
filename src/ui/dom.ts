@@ -118,8 +118,11 @@ export function pickFiles(accept: string | null, multiple = true): Promise<File[
     const inp = h('input', { type: 'file', style: 'position:fixed;left:-1000px;top:0;opacity:0' }) as HTMLInputElement;
     if (accept) inp.accept = accept;
     inp.multiple = multiple;
-    inp.addEventListener('change', () => { res(Array.from(inp.files ?? [])); inp.remove(); });
-    inp.addEventListener('cancel', () => { res([]); inp.remove(); });
+    let settled = false;
+    const done = () => { if (settled) return; settled = true; res(Array.from(inp.files ?? [])); inp.remove(); };
+    inp.addEventListener('change', done);
+    // деякі браузери шлють cancel перед change — чекаємо й перевіряємо, чи файли все ж вибрано
+    inp.addEventListener('cancel', () => setTimeout(done, 600));
     document.body.append(inp);
     inp.click();
   });

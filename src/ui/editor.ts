@@ -79,12 +79,9 @@ export class Editor {
     this.updateUndo();
     this.msg.textContent = 'Завантаження фото…'; this.msg.classList.remove('hidden');
     try {
-      if (!this.ren) {
-        this.ren = new Renderer(this.canvas);
-        this.ren.onRestored = () => { this.reloadSource().then(() => this.requestRender()); };
-      }
+      if (!this.ren) this.createRenderer();
       await this.reloadSource();
-      await ensureLut(this.ren, this.recipe);
+      await ensureLut(this.ren!, this.recipe);
       this.msg.classList.add('hidden');
       this.ready = true;
       this.selectTool(this.tool);
@@ -94,6 +91,34 @@ export class Editor {
       console.error(e);
       this.msg.textContent = 'Не вдалося відкрити фото: ' + ((e as Error).message || e);
     }
+  }
+
+  /** Рендерер з відновленням після втрати WebGL-контексту (iOS скидає його під тиском пам'яті). */
+  private createRenderer() {
+    const ren = new Renderer(this.canvas);
+    this.ren = ren;
+    ren.onRestored = () => { void this.afterRestore(); };
+    this.canvas.addEventListener('webglcontextlost', () => {
+      if (this.ren !== ren) return;
+      this.msg.textContent = 'Графіку тимчасово вимкнено системою, відновлюю…'; this.msg.classList.remove('hidden');
+      // якщо система не повернула контекст — створюємо нову канву
+      window.setTimeout(() => {
+        if (this.ren !== ren || !ren.lost) return;
+        const c = h('canvas', { 'aria-label': 'Фото' });
+        this.canvas.replaceWith(c); this.canvas = c;
+        this.resize();
+        this.createRenderer();
+        void this.afterRestore();
+      }, 2500);
+    });
+  }
+  private async afterRestore() {
+    try {
+      await this.reloadSource();
+      if (this.ren) { await ensureLut(this.ren, this.recipe); }
+      this.msg.classList.add('hidden');
+      this.resize(); this.requestRender();
+    } catch (e) { this.msg.textContent = 'Не вдалося відновити графіку: ' + ((e as Error).message || e); }
   }
 
   private async reloadSource() {
