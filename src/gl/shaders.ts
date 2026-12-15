@@ -579,7 +579,7 @@ uniform int uClip;
 uniform int uDither;
 uniform float uRef;
 uniform float uGrainSeed;
-uniform vec4 uVP; uniform int uFlip;
+uniform vec4 uVP; uniform int uFlip; uniform int uNanCheck;
 out vec4 o;
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   float a = hash12(i), b = hash12(i + vec2(1, 0)), c = hash12(i + vec2(0, 1)), d = hash12(i + vec2(1, 1));
@@ -591,6 +591,7 @@ void main(){
   vec2 uvw = wp * uCTexel;
   vec4 src = texture(uC, uvw);
   vec3 c = src.rgb;
+  bool bad = any(isnan(src)) || any(isinf(src));
   vec2 uv = (uWork.xy + wp) / uFull;
   // різкість
   float amt = uSharp + src.a * 0.8;
@@ -668,6 +669,7 @@ void main(){
     float r1 = hash12(gl_FragCoord.xy + uWork.xy * 1.37), r2 = hash12(gl_FragCoord.yx * 1.71 + 3.1 + uWork.yx);
     g += (r1 + r2 - 1.0) / 255.0;
   }
+  if (uNanCheck == 1 && (bad || any(isnan(g)) || any(isinf(g)))) g = vec3(1.0, 0.0, 1.0);
   o = vec4(g, 1.0);
 }`;
 

@@ -12,6 +12,8 @@ export interface SourceTile { tex: WebGLTexture; win: [number, number, number, n
 export interface RenderOpts {
   lowRes?: boolean; showClip?: boolean; before?: boolean; maskShow?: number | null; outSRGB?: boolean; dither?: boolean;
   noSharpen?: boolean; outputSharpen?: number;
+  /** Тести: NaN/Inf у будь-якому каналі → пурпуровий піксель. */
+  nanCheck?: boolean;
 }
 
 export interface View { zoom: number; panX: number; panY: number } // pan у px канви відносно центрування
@@ -562,6 +564,7 @@ export class Renderer {
       p.i('uDither', opts.dither === false ? 0 : 1);
       p.f('uRef', ref);
       p.i('uFlip', target ? 0 : 1);
+      p.i('uNanCheck', opts.nanCheck ? 1 : 0);
       if (vp) p.f('uVP', ...vp); else p.f('uVP', 0, 0, target!.w, target!.h);
     }, vp);
   }
@@ -708,7 +711,7 @@ function setDevelopUniforms(p: Prog, r: Recipe, profKey: string, lutKey: string)
     const c = HSL_CENTERS[i];
     const next = HSL_CENTERS[(i + 1) % 8], prev = HSL_CENTERS[(i + 7) % 8];
     const gapN = ((next - c + Math.PI * 4) % (Math.PI * 2)), gapP = ((c - prev + Math.PI * 4) % (Math.PI * 2));
-    return (v / 100) * (v > 0 ? gapN : gapP) * 0.6;
+    return (v / 100) * (v > 0 ? gapN : gapP) * 0.85;
   });
   p.fv('uHslH', hShift); p.fv('uHslS', r.hsl.s.map((v) => v / 100)); p.fv('uHslL', r.hsl.l.map((v) => v / 100));
   p.i('uHslOn', r.hsl.h.some((v) => v) || r.hsl.s.some((v) => v) || r.hsl.l.some((v) => v) ? 1 : 0);
