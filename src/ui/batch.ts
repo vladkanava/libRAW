@@ -4,11 +4,13 @@ import { decodeProxy } from '../io/decode';
 import { exportImage, type ExportOpts } from '../io/export';
 import { ensureLut } from '../store/presets';
 import type { Photo } from '../store/db';
+import { makeRasterProvider } from '../core/brush';
+import { aiRaster } from './ai';
 
 let ren: Renderer | null = null;
 let loadedId = '';
 function get(): Renderer {
-  if (!ren || ren.lost) { const c = document.createElement('canvas'); c.width = 1; c.height = 1; ren = new Renderer(c); loadedId = ''; }
+  if (!ren || ren.lost) { const c = document.createElement('canvas'); c.width = 1; c.height = 1; ren = new Renderer(c); ren.rasterFor = makeRasterProvider(ren, aiRaster); loadedId = ''; }
   return ren;
 }
 

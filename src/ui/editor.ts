@@ -9,6 +9,8 @@ import type { Photo } from '../store/db';
 import { PANELS, type PanelCtx } from './panels';
 import { openExportSheet } from './exportSheet';
 import { ensureLut } from '../store/presets';
+import { makeRasterProvider } from '../core/brush';
+import { aiRaster } from './ai';
 
 export interface EditorHost {
   getBlob(id: string): Promise<Blob | null>;
@@ -97,6 +99,7 @@ export class Editor {
   private createRenderer() {
     const ren = new Renderer(this.canvas);
     this.ren = ren;
+    ren.rasterFor = makeRasterProvider(ren, aiRaster);
     ren.onRestored = () => { void this.afterRestore(); };
     this.canvas.addEventListener('webglcontextlost', () => {
       if (this.ren !== ren) return;

@@ -125,3 +125,8 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: #ddd; padding: 0
 .wheel { flex: none; width: 150px; height: 150px; touch-action: none; }
 .wheelsl { flex: 1; min-width: 0; }
 .chips.inpanel { padding: 4px 0 6px; margin: 0 calc(-1 * (var(--sr) + 14px)) 0 0; }
+.comp { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--bg2); margin: 4px 0; }
+.comp.on { background: var(--bg3); outline: 1px solid #666; }
+.comp .cmode { width: 14px; text-align: center; color: var(--tx2); }
+.comp .cname { flex: 1; font-size: 14px; }
+.txtbtn.sm { height: 28px; padding: 0 10px; font-size: 13px; }

@@ -23,9 +23,11 @@ function seg<T extends string>(items: [T, string][], cur: T, on: (v: T) => void,
     h('button', { class: v === cur ? 'on' : '', 'aria-pressed': String(v === cur), onclick: () => on(v) }, l)));
 }
 
-function curveCanvas(ed: Editor) {
+export function curveCanvas(ed: Editor, getPts?: () => Pt[], color = '#e6e6e6') {
   const cv = h('canvas', { class: 'curvecv', 'aria-label': 'Редактор кривої' });
-  const pts = (): Pt[] => ed.recipe.curve[curveCh];
+  const pts = (): Pt[] => (getPts ? getPts() : ed.recipe.curve[curveCh]);
+  const mode = () => (getPts ? 'point' : curveMode);
+  const col = (): string => (getPts ? color : CH_COL[curveCh]);
   const draw = () => {
     const d = dprOf();
     const W = cv.clientWidth * d, H = cv.clientHeight * d;
@@ -39,7 +41,7 @@ function curveCanvas(ed: Editor) {
     // гістограма
     const hs = ed.hist;
     if (hs) {
-      const a = curveCh === 'rgb' ? hs.l : hs[curveCh];
+      const a = getPts || curveCh === 'rgb' ? hs.l : hs[curveCh];
       let mx = 1; for (let i = 1; i < 255; i++) mx = Math.max(mx, a[i]);
       c.fillStyle = '#3a3a3a'; c.beginPath(); c.moveTo(X(0), Y(0));
       for (let i = 0; i < 256; i++) c.lineTo(X(i / 255), Y(Math.min(1, Math.sqrt(a[i] / mx)) * 0.9));
@@ -48,7 +50,7 @@ function curveCanvas(ed: Editor) {
     c.strokeStyle = '#3c3c3c'; c.lineWidth = d;
     for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(X(i / 4), Y(0)); c.lineTo(X(i / 4), Y(1)); c.moveTo(X(0), Y(i / 4)); c.lineTo(X(1), Y(i / 4)); c.stroke(); }
     c.strokeStyle = '#555'; c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(1), Y(1)); c.stroke();
-    if (curveMode === 'param') {
+    if (mode() === 'param') {
       const f = makeParametric(ed.recipe.pcurve);
       c.strokeStyle = '#e6e6e6'; c.lineWidth = 2 * d; c.beginPath();
       for (let i = 0; i <= 200; i++) { const x = i / 200; const y = f(x); if (i) c.lineTo(X(x), Y(y)); else c.moveTo(X(x), Y(y)); }
@@ -59,11 +61,11 @@ function curveCanvas(ed: Editor) {
       return;
     }
     const f = makeSpline(pts());
-    c.strokeStyle = CH_COL[curveCh]; c.lineWidth = 2 * d; c.beginPath();
+    c.strokeStyle = col(); c.lineWidth = 2 * d; c.beginPath();
     for (let i = 0; i <= 200; i++) { const x = i / 200; const y = clamp(f(x), 0, 1); if (i) c.lineTo(X(x), Y(y)); else c.moveTo(X(x), Y(y)); }
     c.stroke();
     for (const [x, y] of pts()) {
-      c.fillStyle = '#1e1e1e'; c.strokeStyle = CH_COL[curveCh]; c.lineWidth = 2 * d;
+      c.fillStyle = '#1e1e1e'; c.strokeStyle = col(); c.lineWidth = 2 * d;
       c.beginPath(); c.arc(X(x), Y(y), 6 * d, 0, Math.PI * 2); c.fill(); c.stroke();
     }
   };
@@ -74,7 +76,7 @@ function curveCanvas(ed: Editor) {
     return [(e.clientX - r.left - P) / (r.width - 2 * P), 1 - (e.clientY - r.top - P) / (r.height - 2 * P)];
   };
   cv.addEventListener('pointerdown', (e) => {
-    if (curveMode !== 'point') return;
+    if (mode() !== 'point') return;
     cv.setPointerCapture(e.pointerId);
     const [x, y] = toXY(e);
     const r = cv.getBoundingClientRect();
