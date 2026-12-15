@@ -7,7 +7,7 @@ import { HSL_NAMES, HSL_COLORS, identityCurve, type Pt, type Recipe, type Wheel 
 import { makeSpline, makeParametric } from '../core/curves';
 import { hueWeights, beforeRecipe } from '../gl/renderer';
 import { ASPECTS, applyM, cropMatrix, cropInside, fitCrop, orientMatrix, orientedDims, straightenAnalysis, STRAIGHTEN_MIN_CONF } from '../core/geometry';
-import { inv, mul } from '../core/color';
+import { inv, mul, oklabToP3 } from '../core/color';
 
 const dprOf = () => Math.min(3, window.devicePixelRatio || 1);
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -160,14 +160,14 @@ export const mixerPanel: PanelDef = {
   id: 'mixer', label: 'Мікшер', icon: 'mixer',
   build(el, { ed }) {
     const r = ed.recipe;
-    const picking = ed.stageHandler != null;
+    const picking = onPhoto;
     const bw = r.bw;
     el.append(h('div', { class: 'row' },
       h('button', { class: 'txtbtn' + (bw ? ' primary' : ''), 'aria-pressed': String(bw), onclick: () => { ed.setRecipe({ ...ed.recipe, bw: !bw }, bw ? 'Колір' : 'Ч/б'); } }, 'Ч/б'),
       bw ? null : seg<'h' | 's' | 'l'>([['h', 'Відтінок'], ['s', 'Насиченість'], ['l', 'Яскравість']], mixMode, (v) => { mixMode = v; ed.refreshPanel(); }, 'Параметр мікшера'),
       h('button', { class: 'txtbtn' + (picking ? ' primary' : ''), 'aria-pressed': String(picking), onclick: () => {
-        if (ed.stageHandler) { ed.stageHandler = null; ed.refreshPanel(); return; }
-        startOnPhotoMixer(ed); ed.refreshPanel();
+        if (onPhoto) { onPhoto = false; ed.stageHandler = null; ed.refreshPanel(); return; }
+        pcPick = false; onPhoto = true; startOnPhotoMixer(ed); ed.refreshPanel();
       } }, picking ? 'Тягніть по фото ↕' : 'На фото')));
     if (picking) el.append(h('p', { class: 'hint' }, 'Покладіть палець на колір у фото й тягніть угору або вниз.'));
     const base = bw ? 'bwMix' : `hsl.${mixMode}`;
@@ -177,9 +177,54 @@ export const mixerPanel: PanelDef = {
       el.append(s.el);
     });
     el.append(h('div', { class: 'row' }, bw ? resetRow(ed, ['bwMix'], 'Ч/б мікшер') : resetRow(ed, ['hsl'], 'Мікшер')));
+    if (!bw) pointColorSection(el, ed);
   },
-  leave({ ed }) { ed.stageHandler = null; },
+  leave({ ed }) { ed.stageHandler = null; onPhoto = false; pcPick = false; },
 };
+
+// ================= Точковий колір =================
+let onPhoto = false, pcPick = false, pcSel = 0;
+function pcCss(pc: { L: number; C: number; h: number }) {
+  const lin = oklabToP3([pc.L, pc.C * Math.cos(pc.h), pc.C * Math.sin(pc.h)]).map((v) => Math.round(255 * Math.min(1, Math.max(0, v)) ** (1 / 2.2)));
+  return `rgb(${lin.join(',')})`;
+}
+function pointColorSection(el: HTMLElement, ed: Editor) {
+  const list = ed.recipe.pointColor;
+  if (pcSel >= list.length) pcSel = list.length - 1;
+  el.append(h('h3', null, 'Точковий колір'));
+  const row = h('div', { class: 'chips inpanel' },
+    ...list.map((pc, i) => h('button', { class: 'chip' + (i === pcSel ? ' on' : ''), 'aria-label': `Точка ${i + 1}`, onclick: () => { pcSel = i; ed.refreshPanel(); } }, h('span', { class: 'cdot', style: `background:${pcCss(pc)}` }), String(i + 1))),
+    h('button', { class: 'txtbtn' + (pcPick ? ' primary' : ''), 'aria-pressed': String(pcPick), onclick: () => {
+      if (pcPick) { pcPick = false; ed.stageHandler = null; ed.refreshPanel(); return; }
+      if (list.length >= 8) { toast('Найбільше 8 точок кольору'); return; }
+      onPhoto = false; pcPick = true;
+      ed.stageHandler = {
+        down: (_e, p) => {
+          const u = ed.canvasToU(p[0], p[1]); if (!u || !ed.ren || u[0] < 0 || u[1] < 0 || u[0] > 1 || u[1] > 1) return false;
+          const c = ed.ren.samplePointColor(ed.recipe, u); if (!c) return false;
+          if (c.C < 0.012) { toast('Тут майже немає кольору — виберіть кольорову ділянку'); return true; }
+          const r = structuredClone(ed.recipe);
+          r.pointColor.push({ L: +c.L.toFixed(4), C: +c.C.toFixed(4), h: +c.h.toFixed(4), hueShift: 0, satShift: 0, lumShift: 0, range: 50 });
+          pcSel = r.pointColor.length - 1; pcPick = false; ed.stageHandler = null;
+          ed.setRecipe(r, 'Точковий колір: вибрано');
+          return true;
+        },
+      };
+      ed.refreshPanel();
+    } }, pcPick ? 'Торкніться кольору…' : '+ Піпетка'));
+  el.append(row);
+  if (pcPick) el.append(h('p', { class: 'hint' }, 'Торкніться на фото кольору, який треба змінити.'));
+  const pc = list[pcSel];
+  if (!pc) { if (!pcPick) el.append(h('p', { class: 'hint' }, 'Виберіть піпеткою колір на фото й змініть лише його: відтінок, насиченість, яскравість.')); return; }
+  const T = () => ed.recipe.pointColor[pcSel] as unknown as Record<string, unknown>;
+  el.append(
+    ed.slider('hueShift', 'Зсув відтінку', -100, 100, 1, 0, undefined, T).el,
+    ed.slider('satShift', 'Насиченість точки', -100, 100, 1, 0, undefined, T).el,
+    ed.slider('lumShift', 'Яскравість точки', -100, 100, 1, 0, undefined, T).el,
+    ed.slider('range', 'Діапазон', 0, 100, 1, 50, undefined, T).el,
+    h('div', { class: 'row' }, h('button', { class: 'txtbtn danger', onclick: () => { const r = structuredClone(ed.recipe); r.pointColor.splice(pcSel, 1); pcSel = Math.max(0, pcSel - 1); ed.setRecipe(r, 'Точку кольору видалено'); } }, 'Видалити точку')),
+  );
+}
 
 function startOnPhotoMixer(ed: Editor) {
   let w: number[] | null = null; let y0 = 0; let base: number[] = [];

@@ -739,6 +739,21 @@ export class Renderer {
     return [r / n, g / n, b / n];
   }
 
+  /** Колір у точці u (частки кадру) на етапі точкового кольору: рендер без точкового кольору й пізніших колірних правок → OkLCh. */
+  samplePointColor(r: Recipe, u: [number, number]): { L: number; C: number; h: number } | null {
+    if (!this.src) return null;
+    const b = structuredClone(r);
+    b.pointColor = []; b.vibrance = 0; b.saturation = 0;
+    for (const k of ['shadows', 'midtones', 'highlights', 'global'] as const) b.grade[k].s = 0;
+    const [W0, H0] = this.outDims(b); const sc = 512 / Math.max(W0, H0); const W = Math.max(8, Math.round(W0 * sc)), H = Math.max(8, Math.round(H0 * sc));
+    const x = Math.min(W - 5, Math.max(0, Math.round(u[0] * W) - 2)), y = Math.min(H - 5, Math.max(0, Math.round(u[1] * H) - 2));
+    const px = this.renderRegion(b, W, H, { x, y, w: 5, h: 5 }, null, { dither: false }, 'pc');
+    const lin: Vec3 = [0, 0, 0];
+    for (let i = 0; i < 25; i++) for (let c = 0; c < 3; c++) lin[c] += toLinear(px[i * 4 + c] / 255) / 25;
+    const lab = p3ToOklab([Math.max(lin[0], 1e-6), Math.max(lin[1], 1e-6), Math.max(lin[2], 1e-6)]);
+    return { L: lab[0], C: Math.hypot(lab[1], lab[2]), h: Math.atan2(lab[2], lab[1]) };
+  }
+
   dispose() { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }
 
