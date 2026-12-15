@@ -2,7 +2,8 @@ import './styles.css';
 import { App } from './ui/app';
 import { Renderer } from './gl/renderer';
 import * as R from './core/recipe';
-(window as unknown as { __px: unknown }).__px = { Renderer, R };
+import * as G from './core/geometry';
+(window as unknown as { __px: unknown }).__px = { Renderer, R, G };
 
 function fatal(msg: string) {
   document.getElementById('app')!.innerHTML = `<div class="empty"><b>Не вдалося запустити</b>${msg}</div>`;

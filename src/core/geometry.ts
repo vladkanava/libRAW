@@ -140,29 +140,70 @@ export function fitCrop(r: Recipe, sw: number, sh: number, aspect: number | null
   return { ...c, cw, ch };
 }
 
-/** Автовирівнювання горизонту: аналіз градієнтів (гістограма кутів біля 0° і 90°). */
-export function autoStraighten(gray: Float32Array, w: number, h: number): number {
-  const bins = new Float64Array(181); // −45..45 з кроком 0.5°
+/** Автовирівнювання: структурний тензор (когерентні лінії важать більше за шум), гістограма кутів біля 0° і 90°. */
+export function straightenAnalysis(grayIn: Float32Array, w: number, h: number): { angle: number; conf: number } {
+  // легке розмиття 3×3 проти шуму
+  const g = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+      s += grayIn[yy * w + xx]; n++;
+    }
+    g[y * w + x] = s / n;
+  }
+  const N = w * h;
+  const xx = new Float64Array(N), xy = new Float64Array(N), yy2 = new Float64Array(N);
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     const i = y * w + x;
-    const gx = (gray[i + 1] - gray[i - 1]) * 2 + gray[i - w + 1] - gray[i - w - 1] + gray[i + w + 1] - gray[i + w - 1];
-    const gy = (gray[i + w] - gray[i - w]) * 2 + gray[i + w - 1] - gray[i - w - 1] + gray[i + w + 1] - gray[i - w + 1];
-    const m = Math.hypot(gx, gy);
-    if (m < 0.08) continue;
-    // напрям краю (перпендикуляр до градієнта)
-    let a = (Math.atan2(gy, gx) * 180) / Math.PI + 90;
-    a = ((a % 90) + 90) % 90; // 0..90
-    if (a > 45) a -= 90; // −45..45 відносно горизонталі/вертикалі
-    const b = Math.round((a + 45) * 2);
-    bins[b] += m;
+    const gx = (g[i + 1] - g[i - 1]) * 2 + g[i - w + 1] - g[i - w - 1] + g[i + w + 1] - g[i + w - 1];
+    const gy = (g[i + w] - g[i - w]) * 2 + g[i + w - 1] - g[i - w - 1] + g[i + w + 1] - g[i - w + 1];
+    xx[i] = gx * gx; xy[i] = gx * gy; yy2[i] = gy * gy;
   }
-  // згладжування й пошук піку поблизу 0 (|кут| ≤ 15°)
+  // інтегральні зображення для вікна (2R+1)²
+  const R = 7, W1 = w + 1;
+  const integ = (a: Float64Array) => {
+    const I = new Float64Array(W1 * (h + 1));
+    for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += a[y * w + x]; I[(y + 1) * W1 + x + 1] = I[y * W1 + x + 1] + row; } }
+    return I;
+  };
+  const Ixx = integ(xx), Ixy = integ(xy), Iyy = integ(yy2);
+  const box = (I: Float64Array, x0: number, y0: number, x1: number, y1: number) => I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0];
+  const bins = new Float64Array(181); // −45..45 з кроком 0.5°
+  const sums = new Float64Array(181);
+  for (let y = R + 1; y < h - R - 1; y += 1) for (let x = R + 1; x < w - R - 1; x += 1) {
+    const x0 = x - R, y0 = y - R, x1 = x + R + 1, y1 = y + R + 1;
+    const a = box(Ixx, x0, y0, x1, y1), b = box(Ixy, x0, y0, x1, y1), c = box(Iyy, x0, y0, x1, y1);
+    const tr = a + c; if (tr < 0.0016 * (2 * R + 1) * (2 * R + 1)) continue; // слабкі градієнти (плавне небо) — не лінії
+    const d = Math.sqrt((a - c) * (a - c) + 4 * b * b);
+    const coh = d / tr; // 0 — шум/текстура, 1 — пряма лінія
+    if (coh < 0.85) continue;
+    const wgt = coh * coh * Math.sqrt(d);
+    // напрям градієнта → напрям краю
+    let ang = (0.5 * Math.atan2(2 * b, a - c) * 180) / Math.PI + 90;
+    ang = ((ang % 90) + 90) % 90;
+    if (ang > 45) ang -= 90;
+    const bi = Math.round((ang + 45) * 2); bins[bi] += wgt; sums[bi] += wgt * ang;
+  }
   let best = 90, bv = -1;
-  for (let b = 60; b <= 120; b++) {
-    const v = bins[b - 1] * 0.5 + bins[b] + bins[b + 1] * 0.5;
-    if (v > bv) { bv = v; best = b; }
+  for (let k = 60; k <= 120; k++) {
+    const v = bins[k - 1] * 0.5 + bins[k] + bins[k + 1] * 0.5;
+    if (v > bv) { bv = v; best = k; }
   }
-  const angle = best / 2 - 45;
-  // повертаємо кадр у протилежний бік
-  return Math.abs(angle) < 0.25 ? 0 : -angle;
+  // уточнення: зважене середнє точних кутів у ±1.5° від піку
+  let sw = 0, sa = 0;
+  for (let k = Math.max(0, best - 3); k <= Math.min(180, best + 3); k++) { sw += bins[k]; sa += sums[k]; }
+  // кут лінії в кадрі (y донизу) = кут кадрування, що її вирівнює
+  const angle = sw > 0 ? sa / sw : best / 2 - 45;
+  // впевненість: частка ваги піку серед усіх кутів у ±15°
+  let tot = 0; for (let k = 60; k <= 120; k++) tot += bins[k];
+  return { angle, conf: tot > 0 ? sw / tot : 0 };
+}
+
+/** Кут кадрування, що вирівнює домінантні лінії; 0, якщо прямих ліній не знайдено. */
+export const STRAIGHTEN_MIN_CONF = 0.3;
+export function autoStraighten(gray: Float32Array, w: number, h: number): number {
+  const { angle, conf } = straightenAnalysis(gray, w, h);
+  if (conf < STRAIGHTEN_MIN_CONF || Math.abs(angle) < 0.25) return 0;
+  return angle;
 }

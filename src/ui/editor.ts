@@ -38,6 +38,10 @@ export class Editor {
   overlayDraw: ((ctx: CanvasRenderingContext2D) => void) | null = null;
   stageHandler: { down?(e: PointerEvent, p: [number, number]): boolean; move?(e: PointerEvent, p: [number, number]): void; up?(e: PointerEvent, p: [number, number]): void } | null = null;
   onRecipeChange: (() => void) | null = null;
+  onHistogram: (() => void) | null = null;
+  /** Підміна рецепта лише для перегляду (напр. кадрування показує весь кадр). */
+  previewXform: ((r: Recipe) => Recipe) | null = null;
+  afterInput: ((path: string) => void) | null = null;
   ready = false;
   presetSession: { preset: import('../core/presets').Preset; base: Recipe; amount: number } | null = null;
 
@@ -121,7 +125,7 @@ export class Editor {
     const prev = PANELS.find((p) => p.id === this.tool);
     prev?.leave?.(this.ctx());
     this.tool = id;
-    this.overlayDraw = null; this.stageHandler = null; this.maskShow = null;
+    this.overlayDraw = null; this.stageHandler = null; this.maskShow = null; this.previewXform = null; this.afterInput = null; this.onRecipeChange = null; this.onHistogram = null;
     for (const b of this.tabsEl.querySelectorAll('.tab')) b.classList.toggle('on', (b as HTMLElement).dataset.tool === id);
     this.refreshPanel();
     this.requestRender();
@@ -143,8 +147,8 @@ export class Editor {
     const s = new Slider({
       label, min, max, step, def: d, value: (getPath(obj(), path) as number) ?? d, fmt,
       onStart: () => { this.dragging = true; },
-      onInput: (v) => { setPath(obj(), path, v); this.dragging = true; this.changed(); },
-      onCommit: (v) => { setPath(obj(), path, v); this.dragging = false; this.commit(label); },
+      onInput: (v) => { setPath(obj(), path, v); this.dragging = true; this.afterInput?.(path); this.changed(); },
+      onCommit: (v) => { setPath(obj(), path, v); this.afterInput?.(path); this.dragging = false; this.commit(label); },
     });
     return s;
   }
@@ -210,7 +214,7 @@ export class Editor {
       this.raf = 0;
       if (!this.ren?.src || !this.ready) return;
       try {
-        this.ren.renderPreview(this.recipe, this.view, { lowRes: this.dragging, showClip: this.showClip, before: this.before, maskShow: this.maskShow });
+        this.ren.renderPreview(this.previewXform ? this.previewXform(this.recipe) : this.recipe, this.view, { lowRes: this.dragging, showClip: this.showClip, before: this.before, maskShow: this.maskShow });
       } catch (e) { console.error(e); toast('Помилка рендеру: ' + (e as Error).message, true); }
       this.drawOverlay();
       if (!this.dragging) { clearTimeout(this.histT); this.histT = window.setTimeout(() => this.updateHistogram(), 150); }
@@ -234,6 +238,7 @@ export class Editor {
       for (let i = 0; i < px.length; i += 4) { r[px[i]]++; g[px[i + 1]]++; b[px[i + 2]]++; l[Math.round(px[i] * 0.23 + px[i + 1] * 0.69 + px[i + 2] * 0.08)]++; }
       this.hist = { r, g, b, l };
       if (this.showHist) this.drawHistogram();
+      this.onHistogram?.();
     } catch (e) { console.warn(e); }
   }
   drawHistogram() {

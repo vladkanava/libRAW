@@ -61,6 +61,21 @@ function hsvHueLab(hDeg: number): [number, number] {
 }
 const HSL_CENTERS = HSV_HUES.map((h) => { const [a, b] = hsvHueLab(h); return Math.atan2(b, a); });
 
+/** Ваги 8 кольорів мікшера для лінійного P3-кольору (як у шейдері): сума = 1. */
+export function hueWeights(rgb: Vec3): { w: number[]; chroma: number } {
+  const lab = p3ToOklab(rgb);
+  const C = Math.hypot(lab[1], lab[2]);
+  const h = Math.atan2(lab[2], lab[1]);
+  const w = new Array(8).fill(0);
+  const TAU = Math.PI * 2;
+  for (let i = 0; i < 8; i++) {
+    const c0 = HSL_CENTERS[i], c1 = HSL_CENTERS[(i + 1) % 8];
+    const span = (((c1 - c0) % TAU) + TAU) % TAU, t = (((h - c0) % TAU) + TAU) % TAU;
+    if (t <= span) { const w0 = Math.cos((t / span) * Math.PI / 2) ** 2; w[i] = w0; w[(i + 1) % 8] += 1 - w0; break; }
+  }
+  return { w, chroma: C };
+}
+
 export function calibrationMatrix(c: Recipe['calibration']): Mat3 {
   if (!c.redHue && !c.redSat && !c.greenHue && !c.greenSat && !c.blueHue && !c.blueSat) return IDENT;
   const prim: Vec3[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
