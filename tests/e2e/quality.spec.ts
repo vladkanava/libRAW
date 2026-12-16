@@ -132,7 +132,7 @@ test('«Авто» світла на нічному й контровому фо
     expect(Object.values(rec).some((v) => v !== 0)).toBe(true);
     if (f === 'night.jpg') { // ніч лишається ніччю: темне тло піднято, але не до «дня»
       expect(Y(after)).toBeGreaterThan(Y(before) * 2); expect(Y(after)).toBeLessThan(90);
-    } else { expect(Y(after)).toBeGreaterThan(70); expect(Y(after)).toBeLessThan(170); }
+    } else { expect(Y(after)).toBeGreaterThan(70); expect(Y(after)).toBeLessThan(190); } // високий ключ: світле тло лишається світлим, об'єкт піднято
     expect(Math.abs(Y(after) - 118)).toBeLessThan(Math.abs(Y(before) - 118) + 1); // ближче до середнього
     expect(after.clip).toBeLessThan(0.02);
     await page.screenshot({ path: `tests/out/auto-${f.replace('.jpg', '')}.png` });
@@ -185,4 +185,29 @@ test('маски на GPU: лінійний градієнт і операції
   expect(res.sub[0]).toBeGreaterThan(15); expect(res.sub[1]).toBeLessThan(3); expect(res.sub[2]).toBeLessThan(1);
   // перетин: лише середина
   expect(res.int[1]).toBeGreaterThan(15); expect(res.int[0]).toBeLessThan(1); expect(res.int[2]).toBeLessThan(1);
+});
+
+test('криві повзунків світла на сірому клині (як у зрілих редакторах)', async ({ page }) => {
+  await open(page, 'ramp.png');
+  const L = [10, 30, 60, 118, 190, 240, 250];
+  const run = (mods: Record<string, number>) => page.evaluate(([mods, L]) => {
+    const ed = (window as any).app.editor; const ren = ed.ren; const r = JSON.parse(JSON.stringify(ed.recipe)); Object.assign(r, mods);
+    const w = 1024, h = 8; const px = ren.renderRegion(r, w, h, { x: 0, y: 0, w, h }, null, { dither: false, outSRGB: true }, 'h');
+    return (L as number[]).map((l) => px[(4 * w + Math.round(l / 255 * (w - 1))) * 4 + 1]);
+  }, [mods, L] as const);
+  const base = await run({});
+  const hiNeg = await run({ highlights: -100 }), hiPos = await run({ highlights: 100 });
+  const shPos = await run({ shadows: 100 }), rec = await run({ exposure: 1.5, highlights: -100 }), over = await run({ exposure: 1.5 });
+  console.log(JSON.stringify({ base, hiNeg, hiPos, shPos, over, rec }));
+  for (let i = 0; i < L.length; i++) expect(Math.abs(base[i] - L[i])).toBeLessThanOrEqual(1); // нуль = без змін
+  // «Світлі −100»: біле не сіріє (250 → 195…225), середній сірий майже на місці
+  expect(hiNeg[6]).toBeGreaterThan(195); expect(hiNeg[6]).toBeLessThan(225);
+  expect(hiNeg[4]).toBeLessThan(175); expect(hiNeg[3]).toBeGreaterThanOrEqual(108); expect(hiNeg[1]).toBe(base[1]);
+  expect(hiPos[4]).toBeLessThan(245); // «Світлі +100» не вибиває верхні середні
+  // «Тіні +100»: глибокі тіні піднято відчутно, середній сірий — помірно, світлі не зачеплено
+  expect(shPos[1]).toBeGreaterThan(50); expect(shPos[3]).toBeLessThan(140); expect(Math.abs(shPos[5] - base[5])).toBeLessThanOrEqual(3);
+  // відновлення понад 1.0: після +1.5 EV «Світлі −100» повертає градацію у вибитих світлих
+  expect(over[5]).toBeGreaterThanOrEqual(254); expect(rec[5]).toBeLessThan(240); expect(rec[6]).toBeGreaterThanOrEqual(rec[5]); expect(rec[5]).toBeGreaterThan(rec[4]);
+  // монотонність
+  for (const c of [hiNeg, hiPos, shPos, rec]) for (let i = 1; i < c.length; i++) expect(c[i]).toBeGreaterThanOrEqual(c[i - 1]);
 });

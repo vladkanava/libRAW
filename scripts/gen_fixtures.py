@@ -48,3 +48,7 @@ a = np.full((Hn, Wn, 3), [250, 240, 220], float)
 im = Image.fromarray(a.astype(np.uint8)); d = ImageDraw.Draw(im)
 d.ellipse([500, 200, 700, 400], fill=(35, 30, 28)); d.rectangle([450, 380, 750, 800], fill=(30, 28, 26))
 save(np.asarray(im).astype(float) + rng.normal(0, 3, (Hn, Wn, 3)), 'backlit.jpg', quality=90)
+
+# ramp.png: сірий клин 0…255 (1024×256) для перевірки кривих повзунків
+_r = np.tile(np.linspace(0, 255, 1024).round().astype(np.uint8), (256, 1))
+save(np.stack([_r] * 3, -1).astype(float), 'ramp.png')

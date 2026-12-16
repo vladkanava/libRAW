@@ -437,8 +437,9 @@ void main(){
   float sh = clamp(uShadows + lSh, -1.5, 1.5), hi = clamp(uHighlights + lHi, -1.5, 1.5);
   float dl = 0.0;
   // «Тіні»: від середніх тіней і нижче — плато (глибокі тіні теж піднімаються), біля шумового дна — згасання
-  if (sh != 0.0) dl += sh * (sh > 0.0 ? 1.55 * (B < -4.6 ? smoothstep(-10.5, -8.5, B) : bell(B, -4.6, 1.55)) : 1.24 * bell(B, -4.6, 1.55));
-  if (hi != 0.0) dl += hi * (hi < 0.0 ? 1.7 * smoothstep(-3.6, 0.3, B) : 1.1 * bell(B, -1.2, 1.1));
+  if (sh != 0.0) dl += sh * (sh > 0.0 ? 1.55 * (B < -4.6 ? smoothstep(-10.5, -8.5, B) : bell(B, -4.6, 1.3)) : 1.24 * bell(B, -4.6, 1.55));
+  // «Світлі»: помірно в межах 0…1 (біле не сіріє, середні майже не рухаються), сильно — понад 1 (відновлення RAW/після експозиції)
+  if (hi != 0.0) dl += hi * (hi < 0.0 ? 0.6 * smoothstep(-3.6, 0.0, B) + 1.1 * smoothstep(0.0, 1.5, B) : 0.7 * bell(B, -1.2, 1.1));
   // --- чіткість (середні частоти, керований фільтр) ---
   float cla = uClarity + lCla;
   if (cla != 0.0) {
@@ -523,7 +524,7 @@ void main(){
   float vib = uVibrance; float sat = uSaturation + lSat;
   if (vib != 0.0) {
     float skin = exp(-0.5 * pow((mod(h - 0.95 + 3.14159265, 6.2831853) - 3.14159265) / 0.35, 2.0));
-    float k = vib > 0.0 ? (1.0 - smoothstep(0.0, 0.22, C)) * (1.0 - 0.6 * skin) : 1.0;
+    float k = vib > 0.0 ? (1.0 - smoothstep(0.0, 0.22, C)) * (1.0 - 0.8 * skin) : 1.0;
     C *= max(0.0, 1.0 + vib * k * 1.1);
   }
   if (sat != 0.0) C *= max(0.0, 1.0 + sat);

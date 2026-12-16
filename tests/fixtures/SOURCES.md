@@ -13,6 +13,7 @@
 | pd-aircraft-sky.jpg | NASA, AFRC2025-0168-044 (X-59 у польоті), images.nasa.gov, зменшено | Суспільне надбання (NASA) |
 | pd-depth.jpg | NASA/Kim Shiflett, KSC-20210122-PH-KLS01_0068 («Crawlerway Conditioning»), images.nasa.gov, зменшено до 1200×800 | Суспільне надбання (NASA) |
 | synthetic.dng | `scripts/gen_dng.py` | CC0 (згенеровано) |
+| ramp.png | `scripts/gen_fixtures.py` | CC0 (згенеровано) |
 | jxl-preview.dng | `scripts/gen_jxl_dng.py` | CC0 (згенеровано) |
 | presets/* | `tests/unit/writefixtures.test.ts` | CC0 (згенеровано) |
 

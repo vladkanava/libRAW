@@ -22,7 +22,7 @@ export function autoLight(lum: Float32Array): AutoLight {
   let highlights = -Math.round(Math.min(70, hiFrac * 900 + Math.max(0, (g(0.98) - 0.9) * 300)));
   const p10 = g(0.1);
   let shadows = Math.round(Math.max(0, Math.min(55, (0.22 - p10) * 220)));
-  if (backlit) { highlights = Math.min(highlights, -60); shadows = Math.max(shadows, 65); }
+  if (backlit) { highlights = Math.min(highlights, -80); shadows = Math.max(shadows, 65); }
   const pHi = g(0.997), pLo = g(0.003);
   const whites = Math.round(Math.max(-40, Math.min(40, (0.97 - pHi) * 150)));
   let blacks = Math.round(Math.max(-40, Math.min(30, (pLo - 0.025) * -260)));

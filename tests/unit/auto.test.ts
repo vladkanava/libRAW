@@ -7,7 +7,7 @@ describe('autoLight', () => {
   it('контрове: світле тло (85 %) і темний об’єкт — не топить об’єкт експозицією', () => {
     const a = autoLight(fill([[0.85, 0.85], [0.15, 0.012]]));
     expect(a.exposure).toBeGreaterThanOrEqual(-0.25);
-    expect(a.highlights).toBeLessThanOrEqual(-60);
+    expect(a.highlights).toBeLessThanOrEqual(-80);
     expect(a.shadows).toBeGreaterThanOrEqual(65);
     expect(a.contrast).toBeLessThanOrEqual(0);
     expect(a.blacks).toBeGreaterThanOrEqual(0);
