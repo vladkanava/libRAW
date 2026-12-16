@@ -55,7 +55,7 @@ export async function backupCatalog(_app: AppLike) {
       st.textContent = `Готово: ${fmtBytes(file.size)}`;
       b.append(h('div', { class: 'acts' }, h('button', { class: 'txtbtn', onclick: close }, 'Закрити'),
         h('button', { class: 'txtbtn primary', 'data-testid': 'share-backup', onclick: async () => { const r = await shareFile(file); if (r !== 'cancelled') close(); } }, 'Зберегти файл')));
-    }).catch((e) => { st.textContent = 'Помилка: ' + (e as Error).message; });
+    }).catch((e) => { st.textContent = 'Помилка: ' + (e as Error | null)?.message; });
   });
 }
 
@@ -111,6 +111,6 @@ export async function restoreCatalog(app: AppLike) {
     await app.reload(); app.showLibrary();
     toast(`Відновлено фото: ${n}, пресетів: ${(catalog.presets ?? []).length}`);
   } catch (e) {
-    console.error(e); toast('Не вдалося відновити: ' + (e as Error).message, true, 6000);
+    console.error(e); toast('Не вдалося відновити: ' + (e as Error | null)?.message, true, 6000);
   }
 }

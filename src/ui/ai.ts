@@ -41,6 +41,17 @@ function getWorker(kind: 'seg' | 'depth'): Worker {
   }
   return workers[kind];
 }
+// Якщо у воркері немає WebGL (потрібен MediaPipe), сегментація йде в основному потоці.
+let segOnMain = false; let mainCanvas: HTMLCanvasElement | null = null;
+async function segMain(base: string, w: number, h: number, px: Uint8Array, targets: RasterTarget[]): Promise<WRes> {
+  try {
+    const { segmentTargets } = await import('../core/segment');
+    mainCanvas ??= document.createElement('canvas');
+    const r = await segmentTargets(base, w, h, new Uint8ClampedArray(px), targets as AITarget[], mainCanvas);
+    return { w, h, ...r };
+  } catch (e) { return { w, h, error: String((e as Error | null)?.message ?? e) }; }
+}
+
 /** Ціль растра: AI-маска або карта глибини (0 — близько, 255 — далеко). */
 export type RasterTarget = AITarget | 'depth';
 
@@ -99,11 +110,19 @@ export function computeAI(ren: Renderer, r: Recipe, targets: RasterTarget[]): Pr
     const w = Math.max(8, Math.round(W * s)), h = Math.max(8, Math.round(H * s));
     const px = ren.renderRegion(b, w, h, { x: 0, y: 0, w, h }, null, { outSRGB: true, dither: false, noSharpen: true }, 'h');
     const base = new URL(import.meta.env.BASE_URL, location.href).href;
-    const run = (kind: 'seg' | 'depth', targets: RasterTarget[]) => new Promise<WRes>((resolve) => {
-      const id = ++seq; waiting.set(id, resolve);
+    const viaWorker = (kind: 'seg' | 'depth', targets: RasterTarget[]) => new Promise<WRes>((resolve) => {
+      const id = ++seq;
+      const timer = window.setTimeout(() => { waiting.delete(id); resolve({ w, h, error: 'немає відповіді (тайм-аут)' }); }, 180000);
+      waiting.set(id, (m) => { clearTimeout(timer); resolve(m); });
       const rgba = new Uint8ClampedArray(px); // копія: кожен воркер отримує свій буфер
       getWorker(kind).postMessage({ id, base, w, h, rgba, targets }, [rgba.buffer]);
     });
+    const run = async (kind: 'seg' | 'depth', targets: RasterTarget[]): Promise<WRes> => {
+      if (kind === 'seg' && segOnMain) return segMain(base, w, h, px, targets);
+      const r = await viaWorker(kind, targets);
+      if (kind === 'seg' && r.error === 'no-webgl-in-worker') { segOnMain = true; return segMain(base, w, h, px, targets); }
+      return r;
+    };
     const segT = need.filter((t) => t !== 'depth'), depT = need.filter((t) => t === 'depth');
     const parts = await Promise.all([segT.length ? run('seg', segT) : null, depT.length ? run('depth', depT) : null]);
     const res: WRes = { w, h, masks: {}, stats: {} };

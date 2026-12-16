@@ -13,7 +13,6 @@ export interface ExportOpts {
   longEdge: number | null; // null — оригінал
   meta: MetaMode;
   space: 'p3' | 'srgb';
-  bits16?: boolean;
   outputSharpen: number; // 0..1
   watermark?: { text: string; size: number; opacity: number; pos: string } | null;
 }
@@ -29,7 +28,7 @@ function getWorker() {
   }
   return worker;
 }
-export function encodeInWorker(format: 'jpeg' | 'png' | 'png16', w: number, h: number, data: ArrayBuffer, quality: number): Promise<Uint8Array> {
+export function encodeInWorker(format: 'jpeg' | 'png', w: number, h: number, data: ArrayBuffer, quality: number): Promise<Uint8Array> {
   return new Promise((res, rej) => {
     const id = ++jobId;
     pending.set(id, (r) => (r.ok ? res(new Uint8Array(r.data!)) : rej(new Error(r.error))));

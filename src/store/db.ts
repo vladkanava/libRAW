@@ -33,17 +33,38 @@ function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) 
     const t = d.transaction(store, mode);
     const s = t.objectStore(store);
     const r = fn(s);
+    const err = () => t.error ?? (r ? (r as IDBRequest<T>).error : null) ?? new Error('Помилка сховища');
     t.oncomplete = () => res(r ? (r as IDBRequest<T>).result : (undefined as T));
-    t.onerror = () => rej(t.error);
-    t.onabort = () => rej(t.error ?? new Error('Транзакцію скасовано'));
+    t.onerror = () => rej(err());
+    t.onabort = () => rej(err());
   }));
 }
 
+// Safari у приватному режимі (і WebKit без постійного профілю) не зберігає Blob в IndexedDB:
+// тоді зберігаємо байти як ArrayBuffer і відновлюємо Blob/File під час читання.
+interface Packed { __bytes: ArrayBuffer; type: string; name?: string; lastModified?: number }
+let blobsUnsupported = false;
+const isPacked = (v: unknown): v is Packed => !!v && typeof v === 'object' && (v as Packed).__bytes instanceof ArrayBuffer;
+const unpack = <T>(v: unknown): T => (isPacked(v)
+  ? (v.name != null ? new File([v.__bytes], v.name, { type: v.type, lastModified: v.lastModified }) : new Blob([v.__bytes], { type: v.type })) as T
+  : v as T);
+async function pack(v: Blob): Promise<Packed> {
+  return { __bytes: await v.arrayBuffer(), type: v.type, name: v instanceof File ? v.name : undefined, lastModified: v instanceof File ? v.lastModified : undefined };
+}
+async function put(store: string, key: string, val: unknown): Promise<IDBValidKey> {
+  const raw = (v: unknown) => tx<IDBValidKey>(store, 'readwrite', (s) => s.put(v, key));
+  if (!(val instanceof Blob)) return raw(val);
+  if (!blobsUnsupported) {
+    try { return await raw(val); } catch (e) { blobsUnsupported = true; console.warn('IndexedDB не приймає Blob — зберігаю байти', e); }
+  }
+  return raw(await pack(val));
+}
+
 export const db = {
-  get: <T>(store: string, key: string) => tx<T>(store, 'readonly', (s) => s.get(key) as IDBRequest<T>),
-  put: (store: string, key: string, val: unknown) => tx<IDBValidKey>(store, 'readwrite', (s) => s.put(val, key)),
+  get: <T>(store: string, key: string) => tx<unknown>(store, 'readonly', (s) => s.get(key)).then((v) => unpack<T>(v)),
+  put,
   del: (store: string, key: string) => tx<undefined>(store, 'readwrite', (s) => s.delete(key)),
-  all: <T>(store: string) => tx<T[]>(store, 'readonly', (s) => s.getAll() as IDBRequest<T[]>),
+  all: <T>(store: string) => tx<unknown[]>(store, 'readonly', (s) => s.getAll()).then((a) => a.map((v) => unpack<T>(v))),
   keys: (store: string) => tx<IDBValidKey[]>(store, 'readonly', (s) => s.getAllKeys()),
   clear: (store: string) => tx<undefined>(store, 'readwrite', (s) => s.clear()),
 };

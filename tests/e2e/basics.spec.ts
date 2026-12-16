@@ -48,13 +48,12 @@ test('гістограма, вибиті ділянки, до/після, ска
   await page.goto('./');
   await importFiles(page, [path.join(FIX, 'backlit.jpg')]);
   await openFirst(page);
-  // гістограма намальована
-  const histPx = await page.evaluate(() => {
+  // гістограма намальована (оновлюється через 150 мс після рендеру — чекаємо)
+  await expect.poll(() => page.evaluate(() => {
     const c = document.querySelector('canvas.hist') as HTMLCanvasElement;
     const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
     let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n;
-  });
-  expect(histPx).toBeGreaterThan(500);
+  }), { timeout: 5000 }).toBeGreaterThan(500);
   // вибиті ділянки: експозиція +3 → червоні пікселі в рендері
   await setNum(page, 'Експозиція', '3');
   await page.getByRole('button', { name: 'Вибиті ділянки' }).click();
@@ -226,7 +225,8 @@ test('втрата WebGL-контексту: відновлення', async ({ p
   expect((await rec(page)).exposure).toBe(0.7);
 });
 
-test('офлайн після першого відкриття (service worker)', async ({ page, context }) => {
+test('офлайн після першого відкриття (service worker)', async ({ page, context, browserName }) => {
+  test.skip(browserName === 'webkit', 'у WebKit setOffline блокує й service worker — див. offline.spec');
   await page.goto('./');
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();

@@ -143,12 +143,13 @@ export class App implements EditorHost {
   async importPhotos(files?: File[]) {
     files = files ?? (await pickFiles(IMAGE_ACCEPT, true));
     if (!files.length) return;
-    let ok = 0; const errs: string[] = [];
+    let ok = 0; const errs: string[] = []; const previews: string[] = [];
     for (const f of files) {
       try {
         toast(`Імпорт ${ok + 1} з ${files.length}…`, false, 60000);
         const id = uid();
         const d = await decodeProxy(f, f.name, 512);
+        if (d.previewOnly) previews.push(f.name);
         const meta = await readMeta(f);
         await db.put('files', id, f);
         const p: Photo = { id, name: f.name, type: f.type, size: f.size, added: Date.now() + ok, taken: parseExifDate(meta.date), w: d.fullW, h: d.fullH, rating: 0, flag: 0, albums: this.filter.kind === 'album' ? [this.filter.album!] : [], recipe: defaultRecipe(), versions: [], meta, edited: 0 };
@@ -158,12 +159,13 @@ export class App implements EditorHost {
         ok++;
       } catch (e) {
         console.error(e);
-        errs.push(`${f.name}: ${(e as Error).message || 'не вдалося прочитати'}`);
+        errs.push(`${f.name}: ${(e as Error | null)?.message || 'не вдалося прочитати'}`);
       }
     }
     this.renderGrid();
-    if (errs.length) toast(`Імпортовано ${ok}. Помилки: ${errs.join('; ')}`, true, 7000);
-    else toast(`Імпортовано: ${ok}`);
+    const pv = previews.length ? ` Дані RAW не розпаковано (формат не підтримується), відкрито лише вбудований 8-біт перегляд: ${previews.join(', ')}.` : '';
+    if (errs.length) toast(`Імпортовано ${ok}. Помилки: ${errs.join('; ')}.${pv}`, true, 9000);
+    else toast(`Імпортовано: ${ok}.${pv}`, false, pv ? 9000 : 2600);
   }
 
   async saveThumbFromP3(id: string, px: Uint8Array | Uint8ClampedArray, w: number, hh: number, p3 = true) {
@@ -282,7 +284,7 @@ export class App implements EditorHost {
           try {
             const blob = await this.getBlob(p.id); if (!blob) throw new Error('немає оригіналу');
             files.push(await exportPhoto(p, blob, o, (f) => { (bar.firstChild as HTMLElement).style.width = ((i + f) / list.length) * 100 + '%'; }));
-          } catch (e) { errs.push(`${p.name}: ${(e as Error).message}`); }
+          } catch (e) { errs.push(`${p.name}: ${(e as Error | null)?.message}`); }
         }
         const total = files.reduce((a, f) => a + f.size, 0);
         status.textContent = `Готово: ${files.length} файлів, ${fmtBytes(total)}` + (errs.length ? `. Помилки: ${errs.join('; ')}` : '');

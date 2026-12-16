@@ -95,7 +95,7 @@ export class Editor {
       this.requestRender();
     } catch (e) {
       console.error(e);
-      this.msg.textContent = 'Не вдалося відкрити фото: ' + ((e as Error).message || e);
+      this.msg.textContent = 'Не вдалося відкрити фото: ' + ((e as Error | null)?.message || e);
     }
   }
 
@@ -125,7 +125,7 @@ export class Editor {
       if (this.ren) { await ensureLut(this.ren, this.recipe); }
       this.msg.classList.add('hidden');
       this.resize(); this.requestRender();
-    } catch (e) { this.msg.textContent = 'Не вдалося відновити графіку: ' + ((e as Error).message || e); }
+    } catch (e) { this.msg.textContent = 'Не вдалося відновити графіку: ' + ((e as Error | null)?.message || e); }
   }
 
   private async reloadSource() {
@@ -138,6 +138,7 @@ export class Editor {
     ren.setSource(tex, d.pw, d.ph, { w: d.fullW, h: d.fullH });
     ren.sourceId = this.photo.id;
     if (this.photo.w !== d.fullW || this.photo.h !== d.fullH) { this.photo.w = d.fullW; this.photo.h = d.fullH; }
+    if (d.previewOnly) toast('RAW-дані цього файлу не підтримуються — редагується вбудований 8-біт перегляд', false, 5000);
   }
 
   close() {
@@ -250,7 +251,7 @@ export class Editor {
       if (!this.ren?.src || !this.ready) return;
       try {
         this.ren.renderPreview(this.previewXform ? this.previewXform(this.recipe) : this.recipe, this.view, { lowRes: this.dragging, showClip: this.showClip, before: this.before, maskShow: this.maskShow });
-      } catch (e) { console.error(e); toast('Помилка рендеру: ' + (e as Error).message, true); }
+      } catch (e) { console.error(e); toast('Помилка рендеру: ' + (e as Error | null)?.message, true); }
       this.drawOverlay();
       if (!this.dragging) { clearTimeout(this.histT); this.histT = window.setTimeout(() => this.updateHistogram(), 150); }
     });

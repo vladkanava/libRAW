@@ -111,7 +111,8 @@ test('повзунки: повільний рух точніший, подвій
   await expect(page.locator('.panel .sl[data-label="Експозиція"] .val')).toHaveText('+1.25');
 });
 
-test('масштаб двома пальцями й подвійний дотик по фото', async ({ page }) => {
+test('масштаб двома пальцями й подвійний дотик по фото', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'багатодотикові події — лише через CDP Chromium');
   await page.goto('./');
   await importFile(page, 'landscape.jpg');
   await openPhoto(page, 'landscape.jpg');
@@ -136,7 +137,8 @@ test('масштаб двома пальцями й подвійний доти�
   expect(await page.evaluate(() => (window as any).app.editor.view.zoom)).toBe(1);
 });
 
-test('safe area (виріз і індикатор) у портреті й альбомній орієнтації', async ({ page }) => {
+test('safe area (виріз і індикатор) у портреті й альбомній орієнтації', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'емуляція вирізу — лише через CDP Chromium');
   const cdp = await page.context().newCDPSession(page);
   let emulated = true;
   try { await cdp.send('Emulation.setSafeAreaInsetsOverride' as any, { insets: { top: 62, bottom: 34, left: 0, right: 0 } }); } catch { emulated = false; }

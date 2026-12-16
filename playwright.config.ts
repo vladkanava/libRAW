@@ -14,5 +14,9 @@ export default defineConfig({
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
   },
   webServer: { command: 'npx vite preview --port 4173 --strictPort', url: 'http://localhost:4173/libRAW/', reuseExistingServer: true, timeout: 60_000 },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    // WebKit (рушій Safari) — за запитом: WEBKIT=1 npx playwright test --project webkit
+    ...(process.env.WEBKIT ? [{ name: 'webkit', use: { browserName: 'webkit' as const, launchOptions: {} } }] : []),
+  ],
 });

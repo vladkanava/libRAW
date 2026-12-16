@@ -5,6 +5,16 @@ export interface Decoded {
   fullW: number; fullH: number; // повний розмір (орієнтований)
   kind: 'image' | 'heic-wasm' | 'raw';
   linear16?: Uint16Array; // для RAW: half-float RGBA лінійні
+  previewOnly?: boolean; // RAW не розпаковано — відкрито вбудований 8-біт перегляд
+}
+
+/** RAW, який LibRaw не розпакував: вбудований JPEG-перегляд або помилка з поясненням. */
+async function rawFallback(blob: Blob, err: unknown): Promise<Blob> {
+  console.warn('RAW не розпаковано, шукаю вбудований перегляд:', err);
+  const { largestPreview } = await import('./rawPreview');
+  const p = await largestPreview(blob).catch(() => null);
+  if (!p) throw new Error('RAW не вдалося розпакувати (' + ((err as Error | null)?.message || 'невідомий формат') + '), а вбудованого перегляду немає');
+  return p;
 }
 
 export function isHeic(name: string, type: string) { return /\.(heic|heif)$/i.test(name) || /hei[cf]/i.test(type); }
@@ -58,7 +68,8 @@ async function looksHeif(blob: Blob): Promise<boolean> {
 export async function decodeProxy(blob: Blob, name: string, maxEdge: number): Promise<Decoded> {
   if (isRaw(name)) {
     const { decodeRaw } = await import('./raw');
-    return decodeRaw(blob, maxEdge);
+    try { return await decodeRaw(blob, maxEdge); }
+    catch (e) { const d = await decodeProxy(await rawFallback(blob, e), 'preview.jpg', maxEdge); d.previewOnly = true; return d; }
   }
   let img: HTMLImageElement | null = null;
   try { img = await loadImg(blob); } catch { img = null; }
@@ -80,7 +91,7 @@ export async function decodeProxy(blob: Blob, name: string, maxEdge: number): Pr
   if (isHeic(name, blob.type) || await looksHeif(blob)) {
     const { decodeHeicWasm } = await import('./heic');
     let d: Awaited<ReturnType<typeof decodeHeicWasm>>;
-    try { d = await decodeHeicWasm(blob); } catch (e) { throw new Error('HEIC не вдалося прочитати (' + ((e as Error).message || 'помилка') + ')'); }
+    try { d = await decodeHeicWasm(blob); } catch (e) { throw new Error('HEIC не вдалося прочитати (' + ((e as Error | null)?.message || 'помилка') + ')'); }
     const s = Math.min(1, maxEdge / Math.max(d.width, d.height));
     const pw = Math.max(1, Math.round(d.width * s)), ph = Math.max(1, Math.round(d.height * s));
     let pixels = d.data;
@@ -101,7 +112,8 @@ export interface FullSource { width: number; height: number; read(sx: number, sy
 export async function openFull(blob: Blob, name: string): Promise<FullSource> {
   if (isRaw(name)) {
     const { openRawFull } = await import('./raw');
-    return openRawFull(blob);
+    try { return await openRawFull(blob); }
+    catch (e) { return openFull(await rawFallback(blob, e), 'preview.jpg'); }
   }
   let img: HTMLImageElement | null = null;
   try { img = await loadImg(blob); } catch { img = null; }

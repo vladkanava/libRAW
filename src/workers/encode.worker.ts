@@ -2,7 +2,7 @@
 import encodeJpeg from '@jsquash/jpeg/encode';
 import encodePng from '@jsquash/png/encode';
 
-interface Job { id: number; format: 'jpeg' | 'png' | 'png16'; w: number; h: number; data: ArrayBuffer; quality: number }
+interface Job { id: number; format: 'jpeg' | 'png'; w: number; h: number; data: ArrayBuffer; quality: number }
 
 self.onmessage = async (e: MessageEvent<Job>) => {
   const { id, format, w, h, data, quality } = e.data;
@@ -11,8 +11,6 @@ self.onmessage = async (e: MessageEvent<Job>) => {
     if (format === 'jpeg') {
       const img = { data: new Uint8ClampedArray(data), width: w, height: h, colorSpace: 'srgb' } as unknown as ImageData;
       out = await encodeJpeg(img, { quality, progressive: true, optimize_coding: true, chroma_subsample: quality >= 90 ? 1 : 2, auto_subsample: false });
-    } else if (format === 'png16') {
-      out = await encodePng({ data: new Uint16Array(data), width: w, height: h }, { bitDepth: 16 });
     } else {
       const img = { data: new Uint8ClampedArray(data), width: w, height: h, colorSpace: 'srgb' } as unknown as ImageData;
       out = await encodePng(img);

@@ -72,7 +72,7 @@ export function openExportSheet(ed: Editor) {
         ed.requestRender();
       } catch (e) {
         console.error(e);
-        status.textContent = 'Не вдалося експортувати: ' + ((e as Error).message || e) + '. Спробуйте менший розмір.';
+        status.textContent = 'Не вдалося експортувати: ' + ((e as Error | null)?.message || e) + '. Спробуйте менший розмір.';
         prep.disabled = false; form.style.pointerEvents = ''; form.style.opacity = '';
         ed.requestRender();
       }

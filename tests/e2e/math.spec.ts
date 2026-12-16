@@ -109,7 +109,7 @@ test('нуль = без змін; напрям кожного параметра
   await check('контраст −60 стискає', { contrast: -60 }, (s, b) => s['ramp.sd'] < b['ramp.sd'] - 3, d('ramp.sd'));
   await check('світлі −70 темнішають, темні майже без змін', { highlights: -70 }, (s, b) => s['bright.l'] < b['bright.l'] - 8 && Math.abs(s['dark.l'] - b['dark.l']) < 4, (s, b) => `світла ${d('bright.l')(s, b)}, темна ${d('dark.l')(s, b)}`);
   await check('світлі +70 світлішають', { highlights: 70 }, (s, b) => s['rampMid.l'] >= b['rampMid.l'] && s['bright.l'] >= b['bright.l'] - 1, d('bright.l'));
-  await check('тіні +70 світлішають темні, світлі майже без змін', { shadows: 70 }, (s, b) => s['dark.l'] > b['dark.l'] + 8 && Math.abs(s['bright.l'] - b['bright.l']) < 4, (s, b) => `темна ${d('dark.l')(s, b)}, світла ${d('bright.l')(s, b)}`);
+  await check('тіні +70 світлішають темні, світлі майже без змін', { shadows: 70 }, (s, b) => s['dark.l'] >= b['dark.l'] + 7.5 && Math.abs(s['bright.l'] - b['bright.l']) < 4 /* +8…+9: різниця округлення 8 біт між GPU Chromium і WebKit */, (s, b) => `темна ${d('dark.l')(s, b)}, світла ${d('bright.l')(s, b)}`);
   await check('тіні −70 темнішають', { shadows: -70 }, (s, b) => s['dark.l'] < b['dark.l'] - 3, d('dark.l'));
   await check('точка білого +70', { whites: 70 }, (s, b) => s['rampHi.l'] > b['rampHi.l'] + 3, d('rampHi.l'));
   await check('точка білого −70', { whites: -70 }, (s, b) => s['rampHi.l'] < b['rampHi.l'] - 3, d('rampHi.l'));

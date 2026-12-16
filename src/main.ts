@@ -3,7 +3,8 @@ import { App } from './ui/app';
 import { Renderer } from './gl/renderer';
 import * as R from './core/recipe';
 import * as G from './core/geometry';
-(window as unknown as { __px: unknown }).__px = { Renderer, R, G };
+import { openFull } from './io/decode';
+(window as unknown as { __px: unknown }).__px = { Renderer, R, G, openFull };
 
 function fatal(msg: string) {
   document.getElementById('app')!.innerHTML = `<div class="empty"><b>Не вдалося запустити</b>${msg}</div>`;
@@ -16,7 +17,7 @@ function fatal(msg: string) {
     await app.start();
   } catch (e) {
     console.error(e);
-    fatal(String((e as Error).message || e));
+    fatal(String((e as Error | null)?.message || e));
   }
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     const { registerSW } = await import('virtual:pwa-register');
