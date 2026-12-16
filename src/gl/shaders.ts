@@ -545,7 +545,14 @@ void main(){
   // облямівка
   if (uDefringe.x + uDefringe.y > 0.0) {
     float yb = texture(uT, uvw).r;
-    float edge = smoothstep(0.15, 0.8, abs(L0 - log2(yb + 1e-4)));
+    // межа: велика різниця яскравості серед сусідів (облямівка сама має проміжну яскравість)
+    float mn = 1e9, mx = 0.0;
+    for (int k = 0; k < 8; k++) {
+      float a = float(k) * 0.7853982; float rr = k < 4 ? 1.5 : 3.0;
+      float yy = max(lum(texture(uB, uvw + vec2(cos(a), sin(a)) * rr * uTexel).rgb), 1e-4);
+      mn = min(mn, yy); mx = max(mx, yy);
+    }
+    float edge = max(smoothstep(0.15, 0.8, abs(L0 - log2(yb + 1e-4))), smoothstep(0.8, 2.0, log2(mx / mn)));
     float Cx = length(lab.yz); float hh = atan(lab.z, lab.y);
     float purple = exp(-0.5 * pow((mod(hh - 5.4 + 3.14159265, 6.2831853) - 3.14159265) / 0.45, 2.0));
     float green = exp(-0.5 * pow((mod(hh - 2.4 + 3.14159265, 6.2831853) - 3.14159265) / 0.4, 2.0));

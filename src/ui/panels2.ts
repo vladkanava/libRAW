@@ -337,7 +337,7 @@ export type GridKind = 'thirds' | 'grid' | 'diag' | 'golden' | 'none';
 let gridKind: GridKind = 'thirds';
 const GRIDS: [GridKind, string][] = [['thirds', 'Третини'], ['grid', 'Сітка'], ['diag', 'Діагоналі'], ['golden', 'Золотий перетин'], ['none', 'Без сітки']];
 
-const fullCrop = (r: Recipe): Recipe => ({ ...r, crop: { cx: 0.5, cy: 0.5, cw: 1, ch: 1, angle: 0, aspect: r.crop.aspect } });
+export const fullCrop = (r: Recipe): Recipe => ({ ...r, crop: { cx: 0.5, cy: 0.5, cw: 1, ch: 1, angle: 0, aspect: r.crop.aspect } });
 
 function aspectValue(ed: Editor, id: string): number | null {
   const a = ASPECTS.find((x) => x.id === id);

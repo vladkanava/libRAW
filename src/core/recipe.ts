@@ -66,6 +66,8 @@ export interface Recipe {
   heal: HealSpot[];
   // Карта глибини
   lensBlur: { amount: number; focus: number; range: number };
+  /** Режим автовирівнювання й напрямні (x0,y0,x1,y1 у частках кадру до виправлення). */
+  upright: { mode: string; guides: number[][] };
   // Вихідна різкість (застосовується лише при експорті)
 }
 
@@ -107,6 +109,7 @@ export function defaultRecipe(): Recipe {
     masks: [],
     heal: [],
     lensBlur: { amount: 0, focus: 0.2, range: 0.2 },
+    upright: { mode: 'off', guides: [] },
   };
 }
 
@@ -168,7 +171,7 @@ export const GROUPS: { id: GroupId; label: string; keys: string[]; defaultOn: bo
   { id: 'optics', label: 'Оптика', keys: ['optics'], defaultOn: true },
   { id: 'lensBlur', label: 'Розмиття за глибиною', keys: ['lensBlur'], defaultOn: true },
   { id: 'crop', label: 'Кадрування й поворот', keys: ['crop', 'orient'], defaultOn: false },
-  { id: 'geometry', label: 'Геометрія', keys: ['geometry'], defaultOn: false },
+  { id: 'geometry', label: 'Геометрія', keys: ['geometry', 'upright'], defaultOn: false },
   { id: 'heal', label: 'Відновлення ділянок', keys: ['heal'], defaultOn: false },
 ];
 
