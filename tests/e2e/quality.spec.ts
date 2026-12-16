@@ -24,6 +24,18 @@ async function lum(page: Page, rects: number[][], patch?: string) {
     return rects.map(([x0, y0, x1, y1]) => { let a = 0, n = 0; for (let y = Math.floor(y0 * h); y < Math.ceil(y1 * h); y++) for (let x = Math.floor(x0 * w); x < Math.ceil(x1 * w); x++) { const i = (y * w + x) * 4; a += px[i] * 0.23 + px[i + 1] * 0.69 + px[i + 2] * 0.08; n++; } return a / n; });
   }, { rects, patch });
 }
+/** Середня яскравість (sRGB) прямокутника у частках кадру. */
+async function regionY(page: Page, x0: number, y0: number, x1: number, y1: number) {
+  return page.evaluate(([x0, y0, x1, y1]) => {
+    const ed = (window as any).app.editor; const ren = ed.ren;
+    const [W, H] = ren.outDims(ed.recipe); const s = 300 / Math.max(W, H); const w = Math.round(W * s), h = Math.round(H * s);
+    const px = ren.renderRegion(ed.recipe, w, h, { x: 0, y: 0, w, h }, null, { dither: false, outSRGB: true }, 'h');
+    let t = 0, n = 0;
+    for (let y = Math.round(y0 * h); y < Math.round(y1 * h); y++) for (let x = Math.round(x0 * w); x < Math.round(x1 * w); x++) { const i = (y * w + x) * 4; t += 0.23 * px[i] + 0.69 * px[i + 1] + 0.08 * px[i + 2]; n++; }
+    return t / n;
+  }, [x0, y0, x1, y1]);
+}
+
 async function rgbMean(page: Page) {
   return page.evaluate(() => {
     const ed = (window as any).app.editor; const ren = ed.ren;
@@ -107,8 +119,12 @@ test('«Авто» світла на нічному й контровому фо
     await open(page, f);
     await tab(page, 'light');
     const before = await rgbMean(page);
+    const subj0 = await regionY(page, 0.44, 0.6, 0.56, 0.88);
     await page.locator('.panel').getByRole('button', { name: 'Авто', exact: true }).click();
     await page.waitForTimeout(400);
+    const subj1 = await regionY(page, 0.44, 0.6, 0.56, 0.88);
+    console.log(f, 'об’єкт у центрі Y', subj0.toFixed(1), '→', subj1.toFixed(1), JSON.stringify(await page.evaluate(() => { const r = (window as any).app.editor.recipe; return [r.exposure, r.contrast, r.highlights, r.shadows, r.whites, r.blacks]; })));
+    if (f === 'backlit.jpg') expect(subj1).toBeGreaterThan(subj0 * 1.2); // об'єкт проти світла піднято, а не втоплено
     const rec = await page.evaluate(() => { const r = (window as any).app.editor.recipe; return { exposure: r.exposure, contrast: r.contrast, highlights: r.highlights, shadows: r.shadows, whites: r.whites, blacks: r.blacks }; });
     const after = await rgbMean(page);
     const Y = (m: { r: number; g: number; b: number }) => 0.23 * m.r + 0.69 * m.g + 0.08 * m.b;

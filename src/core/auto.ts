@@ -12,17 +12,24 @@ export function autoLight(lum: Float32Array): AutoLight {
   const target = toLinear(0.42);
   let ev = Math.log2(target / med);
   ev = Math.max(-2, Math.min(2.5, ev * 0.75));
+  // світлий кадр зі справжнім темним об'єктом (контрове світло): не «топимо» об'єкт експозицією,
+  // світле тло тримаємо повзунком «Світлі ділянки», а об'єкт піднімаємо «Тінями»
+  const backlit = ev < -0.3 && toGamma(pct(s, 0.1)) < 0.3;
+  if (backlit) ev = Math.max(ev, -0.25);
   const k = Math.pow(2, ev);
   const g = (p: number) => toGamma(Math.min(1, pct(s, p) * k));
   const hiFrac = (() => { let n = 0; const th = 0.95 / k; for (let i = s.length - 1; i >= 0 && s[i] > th; i--) n++; return n / s.length; })();
-  const highlights = -Math.round(Math.min(70, hiFrac * 900 + Math.max(0, (g(0.98) - 0.9) * 300)));
+  let highlights = -Math.round(Math.min(70, hiFrac * 900 + Math.max(0, (g(0.98) - 0.9) * 300)));
   const p10 = g(0.1);
-  const shadows = Math.round(Math.max(0, Math.min(55, (0.22 - p10) * 220)));
+  let shadows = Math.round(Math.max(0, Math.min(55, (0.22 - p10) * 220)));
+  if (backlit) { highlights = Math.min(highlights, -60); shadows = Math.max(shadows, 65); }
   const pHi = g(0.997), pLo = g(0.003);
   const whites = Math.round(Math.max(-40, Math.min(40, (0.97 - pHi) * 150)));
-  const blacks = Math.round(Math.max(-40, Math.min(30, (pLo - 0.025) * -260)));
+  let blacks = Math.round(Math.max(-40, Math.min(30, (pLo - 0.025) * -260)));
   const iqr = g(0.75) - g(0.25);
-  const contrast = Math.round(Math.max(-20, Math.min(25, (0.32 - iqr) * 80)));
+  let contrast = Math.round(Math.max(-20, Math.min(25, (0.32 - iqr) * 80)));
+  if (backlit) contrast = Math.min(contrast, 0);
+  if (backlit) blacks = Math.max(blacks, 0);
   return { exposure: Math.round(ev * 100) / 100, contrast, highlights, shadows, whites, blacks };
 }
 
