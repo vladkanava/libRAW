@@ -163,9 +163,9 @@ export class App implements EditorHost {
       }
     }
     this.renderGrid();
-    const pv = previews.length ? ` Дані RAW не розпаковано (формат не підтримується), відкрито лише вбудований 8-біт перегляд: ${previews.join(', ')}.` : '';
-    if (errs.length) toast(`Імпортовано ${ok}. Помилки: ${errs.join('; ')}.${pv}`, true, 9000);
-    else toast(`Імпортовано: ${ok}.${pv}`, false, pv ? 9000 : 2600);
+    const pv = previews.length ? `. Дані RAW не розпаковано (формат не підтримується), відкрито лише вбудований 8-біт перегляд: ${previews.join(', ')}` : '';
+    if (errs.length) toast(`Імпортовано ${ok}. Помилки: ${errs.join('; ')}${pv}`, true, 9000);
+    else toast(`Імпортовано: ${ok}${pv}`, false, pv ? 9000 : 2600);
   }
 
   async saveThumbFromP3(id: string, px: Uint8Array | Uint8ClampedArray, w: number, hh: number, p3 = true) {

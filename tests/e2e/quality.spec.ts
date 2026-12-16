@@ -199,7 +199,8 @@ test('криві повзунків світла на сірому клині (�
   const hiNeg = await run({ highlights: -100 }), hiPos = await run({ highlights: 100 });
   const shPos = await run({ shadows: 100 }), rec = await run({ exposure: 1.5, highlights: -100 }), over = await run({ exposure: 1.5 });
   console.log(JSON.stringify({ base, hiNeg, hiPos, shPos, over, rec }));
-  for (let i = 0; i < L.length; i++) expect(Math.abs(base[i] - L[i])).toBeLessThanOrEqual(1); // нуль = без змін
+  // нуль = без змін; джерело зберігається як 8-біт Display P3 (для P3-фото iPhone), округлення sRGB→P3 у WebKit — до 2 рівнів
+  for (let i = 0; i < L.length; i++) expect(Math.abs(base[i] - L[i])).toBeLessThanOrEqual(2);
   // «Світлі −100»: біле не сіріє (250 → 195…225), середній сірий майже на місці
   expect(hiNeg[6]).toBeGreaterThan(195); expect(hiNeg[6]).toBeLessThan(225);
   expect(hiNeg[4]).toBeLessThan(175); expect(hiNeg[3]).toBeGreaterThanOrEqual(108); expect(hiNeg[1]).toBe(base[1]);

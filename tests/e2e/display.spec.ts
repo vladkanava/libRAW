@@ -19,6 +19,7 @@ test('на екрані завжди поточний кадр (після ві�
   const fc = page.waitForEvent('filechooser');
   await page.getByTestId('import').click();
   (await fc).setFiles(path.join(FIX, 'landscape.jpg'));
+  await expect(page.locator('.toast').last()).toHaveText('Імпортовано: 1', { timeout: 60000 });
   await page.locator('.cell').first().click({ timeout: 60000 });
   await expect(page.locator('.msg')).toBeHidden({ timeout: 60000 });
   await page.waitForTimeout(800);
