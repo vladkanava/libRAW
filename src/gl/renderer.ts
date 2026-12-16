@@ -152,6 +152,7 @@ export class Renderer {
       geometry: P(SH.FS_GEOMETRY), nr: P(SH.FS_NR), luma: P(SH.FS_LUMA), blur: P(SH.FS_BLUR), prep: P(SH.FS_PREP), box: P(SH.FS_BOX),
       gfcoef: P(SH.FS_GFCOEF), hazeprep: P(SH.FS_HAZEPREP), hazecoef: P(SH.FS_HAZECOEF), pack: P(SH.FS_PACK),
       develop: P(SH.FS_DEVELOP), final: P(SH.FS_FINAL), copy: P(SH.FS_COPY),
+      lbDown: P(SH.FS_LB_DOWN), lbGather: P(SH.FS_LB_GATHER), lbComp: P(SH.FS_LB_COMP),
     };
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
@@ -548,11 +549,15 @@ export class Renderer {
     this.geometryPass(r, A, reg, src);
     const texel: [number, number] = [1 / reg.w, 1 / reg.h];
     let Bt = A;
+    this.updateMasks(r); // растри (зокрема карта глибини) потрібні вже тут
+    const dl = this.layerOf.get('__depth');
+    if (r.lensBlur.amount > 0 && dl != null) Bt = this.lensBlurPass(r, A, reg, texel, ref, dl, pfx);
     const nr = r.nr;
     if (nr.luma > 0 || nr.color > 0) {
-      Bt = this.tex(pfx + 'B', reg.w, reg.h, 1);
+      const src0 = Bt;
+      Bt = this.tex(pfx + (src0 === A ? 'B' : 'A'), reg.w, reg.h, 1);
       this.draw(this.progs.nr, Bt, (p) => {
-        this.bindTex(p, 'uA', 0, A.t); p.f('uTexel', ...texel);
+        this.bindTex(p, 'uA', 0, src0.t); p.f('uTexel', ...texel);
         p.f('uLuma', nr.luma / 100); p.f('uLumaDetail', nr.lumaDetail / 100); p.f('uLumaContrast', nr.lumaContrast / 100);
         p.f('uColor', nr.color / 100); p.f('uColorDetail', nr.colorDetail / 100); p.f('uColorSmooth', nr.colorSmooth / 100); p.f('uRef', ref);
       });
@@ -564,7 +569,7 @@ export class Renderer {
       this.draw(this.progs.luma, T, (p) => { this.bindTex(p, 'uA', 0, Bt.t); p.f('uTexel', ...texel); p.i('uMode', 0); });
       this.blur(T, T2, Math.max(0.5, 2.2 * ref), texel);
     }
-    const C = this.tex(pfx + (Bt === A ? 'B' : 'A'), reg.w, reg.h, 1);
+    const C = this.tex(pfx + (Bt.t === this.pool.get(pfx + 'B')?.t ? 'A' : 'B'), reg.w, reg.h, 1);
     this.developPass(r, C, Bt, T, reg, texel, ref, opts);
     // різкість: розмита гамма-яскравість
     const S = this.tex(pfx + 'S', reg.w, reg.h, 2), S2 = this.tex(pfx + 'S2', reg.w, reg.h, 2);
@@ -574,6 +579,27 @@ export class Renderer {
       this.blur(S, S2, Math.max(0.35, r.sharpen.radius * 0.85 * ref * 1.6), texel);
     }
     return { C, S, ref, sharpOn };
+  }
+
+  /** Розмиття за глибиною: зменшення → збирання диска → змішування з різким. Повертає нову текстуру (pfx+'B'). */
+  private lensBlurPass(r: Recipe, A: Tex, reg: { x0: number; y0: number; w: number; h: number; fullW: number; fullH: number }, texel: [number, number], ref: number, layer: number, pfx: string): Tex {
+    const [ow, oh] = orientedDims(r, this.full.w, this.full.h);
+    const lb = r.lensBlur;
+    const R = (lb.amount / 100) * 120 * ref; // до 3% довгої сторони
+    const f = Math.max(1, Math.ceil(R / 12));
+    const lw = Math.max(1, Math.ceil(reg.w / f)), lh = Math.max(1, Math.ceil(reg.h / f));
+    const L1 = this.tex(pfx + 'L1', lw, lh, 1), L2 = this.tex(pfx + 'L2', lw, lh, 1);
+    const map = (p: Prog) => {
+      p.f('uWork', reg.x0, reg.y0, reg.w, reg.h); p.f('uFull', reg.fullW, reg.fullH);
+      p.m3('uUQ', cropMatrix(r, ow, oh));
+      this.bindTex(p, 'uMR', 5, this.mrTex, this.gl.TEXTURE_2D_ARRAY); p.f('uDepthLayer', layer);
+      p.f('uLB', R, lb.focus / 100, lb.range / 100, 0.12); p.f('uF', f);
+    };
+    this.draw(this.progs.lbDown, L1, (p) => { map(p); this.bindTex(p, 'uA', 0, A.t); p.f('uTexel', ...texel); });
+    this.draw(this.progs.lbGather, L2, (p) => { this.bindTex(p, 'uL', 0, L1.t); p.f('uTexel', 1 / lw, 1 / lh); p.f('uF', f); });
+    const out = this.tex(pfx + 'B', reg.w, reg.h, 1);
+    this.draw(this.progs.lbComp, out, (p) => { map(p); this.bindTex(p, 'uA', 0, A.t); this.bindTex(p, 'uL', 1, L2.t); p.f('uTexel', ...texel); p.f('uLTexel', 1 / lw, 1 / lh); });
+    return out;
   }
 
   /** Гаусове розмиття: результат у src (tmp — проміжна). */
@@ -636,7 +662,8 @@ export class Renderer {
     let m = 4;
     if (r.nr.luma > 0 || r.nr.color > 0) m += Math.ceil(2.2 * ref * 2.2 * 1.2 * 1.4 + 2);
     m += Math.ceil(Math.max(3 * 2.2 * ref, 3 * r.sharpen.radius * 0.85 * ref * 1.6 + ref + 1));
-    return Math.min(m, 256);
+    if (r.lensBlur.amount > 0) m += Math.ceil((r.lensBlur.amount / 100) * 120 * ref * 1.1 + 8);
+    return Math.min(m, 400);
   }
 
   // ---------- Перегляд ----------
@@ -777,6 +804,7 @@ export function beforeRecipe(r: Recipe): Recipe {
   b.vignette.amount = 0; b.grain.amount = 0; b.sharpen.amount = 0; b.nr.luma = 0; b.nr.color = 0;
   b.calibration = { shadowTint: 0, redHue: 0, redSat: 0, greenHue: 0, greenSat: 0, blueHue: 0, blueSat: 0 };
   b.optics.defringeGreen = 0; b.optics.defringePurple = 0;
+  b.lensBlur = { ...b.lensBlur, amount: 0 };
   return b;
 }
 

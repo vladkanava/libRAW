@@ -64,7 +64,7 @@ export interface Recipe {
   // Локальні
   masks: Mask[];
   heal: HealSpot[];
-  // Карта глибини
+  // Карта глибини: сила 0–100, фокус і глибина різкості 0–100 (0 — найближче)
   lensBlur: { amount: number; focus: number; range: number };
   /** Режим автовирівнювання й напрямні (x0,y0,x1,y1 у частках кадру до виправлення). */
   upright: { mode: string; guides: number[][] };
@@ -108,7 +108,7 @@ export function defaultRecipe(): Recipe {
     lut: null,
     masks: [],
     heal: [],
-    lensBlur: { amount: 0, focus: 0.2, range: 0.2 },
+    lensBlur: { amount: 0, focus: 20, range: 20 },
     upright: { mode: 'off', guides: [] },
   };
 }
@@ -136,6 +136,7 @@ export function normalizeRecipe(r: Partial<Recipe> | null | undefined): Recipe {
     return def;
   };
   const out = merge(d, src) as Recipe;
+  if (out.lensBlur.focus === 0.2 && out.lensBlur.range === 0.2) { out.lensBlur.focus = 20; out.lensBlur.range = 20; } // старий формат 0..1
   out.v = 1;
   return out;
 }

@@ -69,7 +69,7 @@ export class Editor {
       h('div', { class: 'editor' }, this.stage, h('div', { class: 'dock' }, this.panelEl, this.tabsEl)));
     this.buildTabs();
     this.bindStage();
-    onAIReady(() => { if (this.ready) { this.requestRender(); if (this.tool === 'masks') this.refreshPanel(); } });
+    onAIReady(() => { if (this.ready) { this.requestRender(); if (this.tool === 'masks' || this.tool === 'effects') this.refreshPanel(); } });
     new ResizeObserver(() => this.resize()).observe(this.stage);
   }
 

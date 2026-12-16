@@ -92,9 +92,10 @@ export function makeRasterProvider<R extends { full: { w: number; h: number }; a
   ai?: (ren: R, r: Recipe, compId: string, target: string, w: number, h: number) => Uint8Array | null) {
   const cache = new BrushCache();
   return (r: Recipe) => {
-    const comps = r.masks.slice(0, 8).flatMap((m) => m.comps.slice(0, 8)).filter((c) => c.type === 'brush' || c.type === 'ai');
+    const comps = r.masks.slice(0, 8).flatMap((m) => m.comps.slice(0, 8)).filter((c) => c.type === 'brush' || c.type === 'ai' || c.type === 'depth');
     ren.layerOf.clear();
-    if (!comps.length) return null;
+    const lens = r.lensBlur.amount > 0;
+    if (!comps.length && !lens) return null;
     const [w, h] = rasterDims(r, ren.full.w, ren.full.h);
     const layers: Uint8Array[] = []; const keys: string[] = [];
     for (const c of comps) {
@@ -104,6 +105,16 @@ export function makeRasterProvider<R extends { full: { w: number; h: number }; a
       } else if (c.type === 'ai' && ai) {
         const px = ai(ren, r, c.id, c.target, w, h);
         if (px) { ren.layerOf.set(c.id, layers.length); layers.push(px); keys.push(c.id + ':' + c.target + ':' + w + JSON.stringify(r.orient) + JSON.stringify(r.geometry)); }
+      }
+    }
+    // карта глибини: один шар на всі складові «Глибина» і розмиття фону
+    const needDepth = lens || comps.some((c) => c.type === 'depth');
+    if (needDepth && ai) {
+      const px = ai(ren, r, '__depth', 'depth', w, h);
+      if (px) {
+        const li = layers.length; layers.push(px); keys.push('depth:' + w + JSON.stringify(r.orient) + JSON.stringify(r.geometry) + r.optics.distortion);
+        ren.layerOf.set('__depth', li);
+        for (const c of comps) if (c.type === 'depth') ren.layerOf.set(c.id, li);
       }
     }
     if (!layers.length) return null;

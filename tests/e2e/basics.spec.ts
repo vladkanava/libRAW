@@ -242,6 +242,10 @@ test('офлайн після першого відкриття (service worker)
   await page.locator('.tab[data-tool="masks"]').click();
   await page.getByTestId('mask-ai-person').click();
   await page.waitForFunction(() => { const ed = (window as any).app.editor; const m = ed.recipe.masks[0]; return m && ed.ren.layerOf.has(m.comps[0].id); }, null, { timeout: 60000 });
+  // і карта глибини (ONNX-модель + рушій WASM із кешу)
+  await page.getByLabel('Нова маска').click();
+  await page.getByTestId('mask-depth').last().click();
+  await page.waitForFunction(() => { const ed = (window as any).app.editor; const m = ed.recipe.masks[1]; return m && ed.ren.layerOf.has(m.comps[0].id); }, null, { timeout: 120000 });
   await context.setOffline(false);
 });
 

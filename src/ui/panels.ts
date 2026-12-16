@@ -1,5 +1,6 @@
 // Панелі інструментів редактора.
-import { h } from './dom';
+import { h, toast } from './dom';
+import { depthAt, ensureAI, rasterReady } from './ai';
 import type { Editor } from './editor';
 import { autoLight, autoWB } from '../core/auto';
 import { solveWB } from '../core/color';
@@ -133,8 +134,45 @@ export const effectsPanel: PanelDef = {
       ed.slider('grain.roughness', 'Шорсткість', 0, 100, 1, 50).el,
       h('div', { class: 'row' }, resetRow(ed, ['texture', 'clarity', 'dehaze', 'vignette', 'grain'], 'Ефекти')),
     );
+    lensBlurSection(el, ed);
   },
+  leave({ ed }) { if (focusPick) { focusPick = false; ed.stageHandler = null; } },
 };
+
+// ---------- Розмиття фону за картою глибини ----------
+let focusPick = false;
+function lensBlurSection(el: HTMLElement, ed: Editor) {
+  const lb = ed.recipe.lensBlur;
+  const ready = !!ed.ren && rasterReady(ed.ren, ed.recipe, 'depth');
+  el.append(
+    h('h3', null, 'Розмиття фону (карта глибини)'),
+    h('p', { class: 'hint' }, lb.amount > 0 && !ready ? 'Обчислення карти глибини на пристрої…' : 'Глибину оцінює нейромережа на пристрої. Фокус — відстань, що лишається різкою (0 — найближче).'),
+    ed.slider('lensBlur.amount', 'Сила розмиття', 0, 100).el,
+    ed.slider('lensBlur.focus', 'Фокусна відстань', 0, 100, 1, 20).el,
+    ed.slider('lensBlur.range', 'Глибина різкості', 0, 100, 1, 20).el,
+    h('div', { class: 'row' },
+      h('button', { class: 'txtbtn' + (focusPick ? ' primary' : ''), 'data-testid': 'focus-pick', 'aria-pressed': String(focusPick), onclick: () => {
+        if (focusPick) { focusPick = false; ed.stageHandler = null; ed.refreshPanel(); return; }
+        focusPick = true;
+        ed.stageHandler = {
+          down: (_e, p) => {
+            const u = ed.canvasToU(p[0], p[1]); if (!u || !ed.ren || u[0] < 0 || u[1] < 0 || u[0] > 1 || u[1] > 1) return false;
+            const d = depthAt(ed.ren, ed.recipe, uToQ(ed, u));
+            if (d == null) { void ensureAI(ed, 'depth').then(() => ed.refreshPanel()); toast('Карта глибини ще обчислюється — торкніться ще раз за мить'); return true; }
+            const r = structuredClone(ed.recipe);
+            r.lensBlur.focus = Math.round(d * 100);
+            if (r.lensBlur.amount === 0) r.lensBlur.amount = 50;
+            focusPick = false; ed.stageHandler = null;
+            ed.setRecipe(r, 'Фокус вибрано на фото');
+            return true;
+          },
+        };
+        if (!ready) void ensureAI(ed, 'depth').then(() => ed.refreshPanel());
+        ed.refreshPanel();
+      } }, focusPick ? 'Торкніться об’єкта…' : 'Фокус дотиком'),
+      resetRow(ed, ['lensBlur'], 'Розмиття фону')),
+  );
+}
 
 export const detailPanel: PanelDef = {
   id: 'detail', label: 'Деталі', icon: 'detail',

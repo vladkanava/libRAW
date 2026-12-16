@@ -727,3 +727,68 @@ void main(){
   a *= vD2.x;
   o = vec4(vD2.y, 0.0, 0.0, a);
 }`;
+
+// ---------- Розмиття за картою глибини (об'єктив) ----------
+// Кружок нерезкості (CoC, px робочої текстури) з глибини: 0 — у зоні різкості, uLB.x — найбільший радіус.
+const LB_COC = `
+uniform sampler2DArray uMR; uniform float uDepthLayer;
+uniform vec4 uLB; // R (px), фокус 0..1, глибина різкості 0..1, м'якість
+float depthAt(vec2 uv){ return texture(uMR, vec3(qOf(uv), uDepthLayer)).r; }
+float cocAt(vec2 uv){ float d = depthAt(uv); return uLB.x * smoothstep(0.0, uLB.w, abs(d - uLB.y) - uLB.z * 0.5); }
+`;
+// 1) зменшення у f разів: колір блоку без різких (ближчих до фокуса) пікселів + CoC центру
+export const FS_LB_DOWN = HEAD + MAPPING + LB_COC + `
+uniform sampler2D uA; uniform vec2 uTexel; uniform float uF;
+out vec4 o;
+void main(){
+  vec2 base = (gl_FragCoord.xy - 0.5) * uF; // лівий нижній кут блоку (px робочої текстури)
+  vec2 cuv = (uWork.xy + base + 0.5 * uF) / uFull;
+  float cc = cocAt(cuv);
+  vec3 acc = vec3(0.0); float ws = 0.0;
+  int n = int(min(uF, 4.0));
+  for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+    if (i >= n || j >= n) continue;
+    vec2 p = base + (vec2(i, j) + 0.5) * (uF / float(n));
+    vec2 uv = (uWork.xy + p) / uFull;
+    float c = cocAt(uv);
+    float w = c >= cc * 0.5 ? 1.0 : 0.03; // різкий об'єкт не «розтікається» у фон
+    acc += texture(uA, p * uTexel).rgb * w; ws += w;
+  }
+  o = vec4(acc / max(ws, 1e-5), cc);
+}`;
+// 2) збирання диска (золотий кут): точка входить, якщо її власний кружок досягає центру
+export const FS_LB_GATHER = HEAD + `
+uniform sampler2D uL; uniform vec2 uTexel; uniform float uF;
+out vec4 o;
+void main(){
+  vec2 uv = gl_FragCoord.xy * uTexel;
+  vec4 c0 = texture(uL, uv);
+  float rc = c0.a / uF;
+  if (rc < 0.5) { o = c0; return; }
+  vec3 acc = c0.rgb; float ws = 1.0;
+  const int N = 72;
+  float rot = hash12(gl_FragCoord.xy) * 6.2831853;
+  for (int k = 0; k < N; k++) {
+    float t = (float(k) + 0.5) / float(N);
+    float r = rc * sqrt(t);
+    float a = float(k) * 2.3999632 + rot;
+    vec2 off = vec2(cos(a), sin(a)) * r;
+    vec4 s = texture(uL, uv + off * uTexel);
+    float w = smoothstep(r - 1.0, r, s.a / uF);
+    acc += s.rgb * w; ws += w;
+  }
+  o = vec4(acc / ws, c0.a);
+}`;
+// 3) змішування: різкий оригінал ↔ розмитий шар за CoC пікселя
+export const FS_LB_COMP = HEAD + MAPPING + LB_COC + `
+uniform sampler2D uA; uniform sampler2D uL; uniform vec2 uTexel; uniform vec2 uLTexel; uniform float uF;
+out vec4 o;
+void main(){
+  vec2 uvw = gl_FragCoord.xy * uTexel;
+  vec4 a = texture(uA, uvw);
+  vec2 uv = fullUV();
+  float c = cocAt(uv);
+  vec3 b = texture(uL, gl_FragCoord.xy / uF * uLTexel).rgb;
+  float t = smoothstep(0.35, max(uF, 1.5), c);
+  o = vec4(mix(a.rgb, b, t), a.a);
+}`;

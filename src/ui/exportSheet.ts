@@ -2,6 +2,7 @@
 import { h, sheet, shareFile, toast, fmtBytes } from './dom';
 import type { Editor } from './editor';
 import { exportImage, exportDims, type ExportOpts } from '../io/export';
+import { prepareAI } from './ai';
 
 const KEY = 'proyavka.export';
 export function loadExportOpts(): ExportOpts {
@@ -58,6 +59,7 @@ export function openExportSheet(ed: Editor) {
       prep.disabled = true; bar.classList.remove('hidden'); form.style.pointerEvents = 'none'; form.style.opacity = '.5';
       try {
         ed.flushSave();
+        await prepareAI(ed.ren!, ed.recipe); // AI-маски й карта глибини мають бути готові
         const file = await exportImage(ed.ren!, ed.recipe, ed.blob, ed.photo.name, ed.photo.meta, o, (f, st) => { (bar.firstChild as HTMLElement).style.width = f * 100 + '%'; status.textContent = st + '…'; });
         status.textContent = `Готово: ${file.name}, ${fmtBytes(file.size)}`;
         const save = h('button', { class: 'txtbtn primary', 'data-testid': 'save-photos' }, 'Зберегти у Фото');

@@ -7,7 +7,7 @@ import { curveCanvas } from './panels2';
 import { defaultLocal, uid, type Mask, type MaskComp, type MaskMode, type BrushComp, type AITarget, type LocalAdj } from '../core/recipe';
 import { applyM, cropMatrix, orientedDims } from '../core/geometry';
 import { inv } from '../core/color';
-import { AI_TARGETS, aiAvailable, ensureAI } from './ai';
+import { AI_TARGETS, aiAvailable, ensureAI, rasterReady, type RasterTarget } from './ai';
 
 let selMask = 0, selComp = 0;
 let showMask = false;
@@ -64,9 +64,10 @@ function addMask(ed: Editor, type: MaskComp['type'], target?: AITarget) {
   selMask = r.masks.length - 1; selComp = 0;
   ed.setRecipe(r, 'Нова маска: ' + m.name);
   if (type === 'ai') void runAI(ed, target!);
+  if (type === 'depth') void runAI(ed, 'depth');
 }
 
-async function runAI(ed: Editor, target: AITarget) {
+async function runAI(ed: Editor, target: RasterTarget) {
   const ok = await ensureAI(ed, target);
   if (ok) { ed.requestRender(); ed.refreshPanel(); }
 }
@@ -80,6 +81,7 @@ function addCompSheet(ed: Editor, mode: MaskMode) {
       selComp = r.masks[selMask].comps.length - 1;
       close(); ed.setRecipe(r, `${MODE_LABEL[mode]}: ${COMP_LABEL[type]}`);
       if (type === 'ai') void runAI(ed, target!);
+      if (type === 'depth') void runAI(ed, 'depth');
     };
     b.append(typeGrid(pick));
   });
@@ -93,7 +95,7 @@ function typeGrid(pick: (t: MaskComp['type'], target?: AITarget) => void) {
       btn('Пензель', () => pick('brush'), 'mask-brush'), btn('Лінійна', () => pick('linear'), 'mask-linear'), btn('Радіальна', () => pick('radial'), 'mask-radial'),
       btn('Колір', () => pick('color'), 'mask-color'), btn('Яскравість', () => pick('luma'), 'mask-luma')),
     ai.length ? h('h3', null, 'Автоматично (на пристрої)') : null,
-    ai.length ? h('div', { class: 'row' }, ...ai.map((t) => btn(t.label, () => pick('ai', t.id), 'mask-ai-' + t.id))) : null);
+    ai.length ? h('div', { class: 'row' }, ...ai.map((t) => btn(t.label, () => pick('ai', t.id), 'mask-ai-' + t.id)), btn('Глибина', () => pick('depth'), 'mask-depth')) : null);
 }
 
 function maskMenu(ed: Editor) {
@@ -203,7 +205,9 @@ function buildCompTools(el: HTMLElement, ed: Editor, c: MaskComp) {
     const ready = ed.ren?.layerOf.has(c.id);
     el.append(h('p', { class: 'hint' }, ready ? 'Маску обчислено на пристрої для цього фото.' : 'Обчислення маски…'));
   } else if (c.type === 'depth') {
-    el.append(ed.slider('lo', 'Від', 0, 100, 1, 0, undefined, C).el, ed.slider('hi', 'До', 0, 100, 1, 40, undefined, C).el, ed.slider('feather', 'Плавність', 0, 50, 1, 15, undefined, C).el);
+    const ready = !!ed.ren && rasterReady(ed.ren, ed.recipe, 'depth');
+    el.append(h('p', { class: 'hint' }, ready ? 'Діапазон глибини: 0 — найближче, 100 — найдальше.' : 'Обчислення карти глибини…'),
+      ed.slider('lo', 'Від', 0, 100, 1, 0, undefined, C).el, ed.slider('hi', 'До', 0, 100, 1, 40, undefined, C).el, ed.slider('feather', 'Плавність', 0, 50, 1, 15, undefined, C).el);
   }
 }
 
