@@ -155,4 +155,4 @@
 |---|---|---|
 | README українською | перевірено | README.md: посилання, додавання на головний екран, посібник, обмеження; назви кнопок звірено з кодом |
 | Тест на портреті, пейзажі з небом, нічному, контровому, градієнтах, 48 Мп | перевірено | e2e photoset.spec (8 фото: Авто + правки, без NaN, вибито < 0.2 %; градієнт монотонний, крок < 2 рівні) + basics 48 Мп; скрини tests/out/set-*.png переглянуто |
-| WebKit-прогін | не почато | e2e |
+| WebKit-прогін | перевірено | `WEBKIT=1 npx playwright test --project webkit`: 41 passed, 3 skipped (setOffline, pinch і safe area потребують CDP — у Chromium проходять; офлайн у WebKit перевіряє offline.spec). Знайдено й виправлено: Blob в IndexedDB, MediaPipe без WebGL у Worker, порожня канва після рендеру поза екраном (display.spec) |
