@@ -158,3 +158,72 @@ test('пакетне застосування пресета до кількох
   expect(bw).toEqual([true, true]);
   await page.screenshot({ path: 'tests/out/batch.png' });
 });
+
+test('керування пресетами: папки, перейменування, вибране, оновлення, переміщення, видалення', async ({ page }) => {
+  await page.goto('./');
+  await importPhoto(page, 'landscape.jpg');
+  await openCell(page, 'landscape.jpg');
+  await page.locator('.tab[data-tool="presets"]').click();
+  const save = async (name: string, folder: string, exposure: number) => {
+    await page.evaluate((e) => { const ed = (window as any).app.editor; ed.setRecipe({ ...ed.recipe, exposure: e }, 'test'); }, exposure);
+    await page.getByRole('button', { name: 'Зберегти пресет' }).click();
+    await page.getByLabel('Назва пресета').fill(name);
+    await page.getByLabel('Папка').fill(folder);
+    await page.getByTestId('save-preset-ok').click();
+    await expect(page.locator(`.pcell[data-preset="${name}"]`)).toHaveCount(1);
+  };
+  await save('Теплий', 'Літо', 0.3);
+  await save('Холодний', 'Зима', -0.3);
+  const manage = async (name: string, action: string) => {
+    await page.locator(`.pcell[data-preset="${name}"] .nm`).click();
+    await page.locator('.sheet .li', { hasText: action }).click();
+  };
+  const prompt = async (v: string) => { const inp = page.locator('.sheet input'); await inp.fill(v); await page.locator('.sheet').getByRole('button', { name: 'Готово' }).click(); };
+  // папки як фільтри
+  await page.locator('.chips .chip', { hasText: 'Літо' }).click();
+  await expect(page.locator('.pcell[data-preset="Теплий"]')).toBeVisible();
+  await expect(page.locator('.pcell[data-preset="Холодний"]')).toHaveCount(0);
+  // перейменування
+  await manage('Теплий', 'Перейменувати'); await prompt('Теплий вечір');
+  await expect(page.locator('.pcell[data-preset="Теплий вечір"]')).toBeVisible();
+  // вибране
+  await manage('Теплий вечір', 'Додати у вибране');
+  await page.locator('.chips .chip', { hasText: 'Вибране' }).click();
+  await expect(page.locator('.pcell[data-preset="Теплий вечір"] .nm')).toContainText('★ Теплий вечір');
+  await expect(page.locator('.pcell[data-preset="Холодний"]')).toHaveCount(0);
+  // переміщення в іншу папку
+  await page.locator('.chips .chip', { hasText: 'Усі' }).first().click();
+  await manage('Холодний', 'Перемістити в папку'); await prompt('Літо');
+  await page.locator('.chips .chip', { hasText: 'Літо' }).click();
+  await expect(page.locator('.pcell[data-preset="Холодний"]')).toBeVisible();
+  // оновлення поточними налаштуваннями
+  await page.evaluate(() => { const ed = (window as any).app.editor; ed.setRecipe({ ...ed.recipe, exposure: 1.1 }, 'test'); });
+  await manage('Холодний', 'Оновити поточними налаштуваннями');
+  await expect(page.getByLabel('Назва пресета')).toHaveValue('Холодний');
+  await page.getByTestId('save-preset-ok').click();
+  await page.evaluate(() => { const ed = (window as any).app.editor; ed.setRecipe({ ...ed.recipe, exposure: 0 }, 'test'); });
+  await page.getByRole('button', { name: 'Застосувати Холодний' }).click();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as any).app.editor.recipe.exposure)).toBeCloseTo(1.1, 5);
+  // збереження після перезапуску (застосунок повертається у редактор останнього фото)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // нічого не ламає у видимому стані
+  await page.waitForTimeout(800);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).app?.editor?.ready || !!document.querySelector('.cell'));
+  if (await page.locator('.cell[aria-label="landscape.jpg"]').count()) await openCell(page, 'landscape.jpg');
+  await page.waitForFunction(() => (window as any).app.editor?.ready);
+  expect(await page.evaluate(() => (window as any).app.editor.recipe.exposure)).toBeCloseTo(1.1, 5);
+  await page.locator('.tab[data-tool="presets"]').click();
+  await page.locator('.chips .chip', { hasText: 'Усі' }).first().click();
+  await expect(page.locator('.pcell[data-preset="Теплий вечір"] .nm')).toContainText('★');
+  const st = await page.evaluate(async () => {
+    const all: any[] = await new Promise((res) => { const r = indexedDB.open('proyavka'); r.onsuccess = () => { const db = r.result; const names = [...db.objectStoreNames]; const s = names.find((n) => n.includes('preset'))!; const q = db.transaction(s).objectStore(s).getAll(); q.onsuccess = () => res(q.result); }; });
+    return all.filter((p) => !p.builtin).map((p) => ({ name: p.name, folder: p.folder, fav: p.favorite, exp: p.data.exposure }));
+  });
+  console.log(JSON.stringify(st));
+  expect(st).toEqual(expect.arrayContaining([{ name: 'Теплий вечір', folder: 'Літо', fav: true, exp: 0.3 }, { name: 'Холодний', folder: 'Літо', fav: false, exp: 1.1 }]));
+  // видалення з підтвердженням
+  await manage('Холодний', 'Видалити');
+  await page.locator('.sheet').getByRole('button', { name: 'Видалити' }).click();
+  await expect(page.locator('.pcell[data-preset="Холодний"]')).toHaveCount(0);
+});

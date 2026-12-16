@@ -53,6 +53,9 @@ export class Editor {
     this.histCanvas = h('canvas', { class: 'hist', width: 300, height: 128 });
     this.badge = h('div', { class: 'badge hidden' });
     this.msg = h('div', { class: 'msg' }, 'Завантаження фото…');
+    // iOS може вивантажити застосунок одразу після згортання — зберегти правки негайно
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.flushPending(); });
+    window.addEventListener('pagehide', () => this.flushPending());
     this.stage = h('div', { class: 'stage' }, this.canvas, this.overlay, this.histCanvas, this.badge, this.msg);
     this.panelEl = h('div', { class: 'panel' });
     this.tabsEl = h('div', { class: 'tabs', role: 'tablist' });
@@ -215,8 +218,10 @@ export class Editor {
     this.setRecipe(defaultRecipe(), 'Скинуто все');
   }
   scheduleSave() { clearTimeout(this.saveT); this.saveT = window.setTimeout(() => this.flushSave(), 600); }
+  /** Невідкладне збереження, якщо є незбережені зміни (перед згортанням застосунку). */
+  flushPending() { if (this.saveT) this.flushSave(); }
   flushSave() {
-    clearTimeout(this.saveT);
+    clearTimeout(this.saveT); this.saveT = 0;
     if (!this.photo || !this.ren?.src) return;
     this.photo.recipe = cloneRecipe(this.recipe);
     this.photo.edited = Date.now();

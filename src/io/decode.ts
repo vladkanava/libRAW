@@ -47,6 +47,13 @@ export async function imageDims(blob: Blob): Promise<[number, number]> {
   return [img.naturalWidth, img.naturalHeight];
 }
 
+/** Контейнер ISO BMFF з HEIF-маркою (ftyp heic/heix/mif1…) — навіть якщо розширення інше. */
+async function looksHeif(blob: Blob): Promise<boolean> {
+  const b = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+  if (b.length < 12 || String.fromCharCode(b[4], b[5], b[6], b[7]) !== 'ftyp') return false;
+  return /^(hei[cxms]|hev[cxms]|mif1|msf1)$/.test(String.fromCharCode(b[8], b[9], b[10], b[11]));
+}
+
 /** Декодувати файл у проксі до maxEdge. */
 export async function decodeProxy(blob: Blob, name: string, maxEdge: number): Promise<Decoded> {
   if (isRaw(name)) {
@@ -70,9 +77,10 @@ export async function decodeProxy(blob: Blob, name: string, maxEdge: number): Pr
     if (src !== img) (src as ImageBitmap).close?.();
     return { pixels, pw, ph, fullW: fw, fullH: fh, kind: 'image' };
   }
-  if (isHeic(name, blob.type) || !img) {
+  if (isHeic(name, blob.type) || await looksHeif(blob)) {
     const { decodeHeicWasm } = await import('./heic');
-    const d = await decodeHeicWasm(blob);
+    let d: Awaited<ReturnType<typeof decodeHeicWasm>>;
+    try { d = await decodeHeicWasm(blob); } catch (e) { throw new Error('HEIC не вдалося прочитати (' + ((e as Error).message || 'помилка') + ')'); }
     const s = Math.min(1, maxEdge / Math.max(d.width, d.height));
     const pw = Math.max(1, Math.round(d.width * s)), ph = Math.max(1, Math.round(d.height * s));
     let pixels = d.data;
@@ -84,7 +92,7 @@ export async function decodeProxy(blob: Blob, name: string, maxEdge: number): Pr
     }
     return { pixels, pw, ph, fullW: d.width, fullH: d.height, kind: 'heic-wasm' };
   }
-  throw new Error('Формат не підтримується');
+  throw new Error('не вдалося прочитати — файл пошкоджений або формат не підтримується');
 }
 
 /** Джерело повної роздільності для плиткового експорту. */
