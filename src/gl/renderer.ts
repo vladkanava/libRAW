@@ -1,4 +1,5 @@
 import * as SH from './shaders';
+import { buildProfile, PROFILE_N } from '../core/profiles';
 import type { Recipe, Mask } from '../core/recipe';
 import { buildCurveRow, buildMaskCurveRow, isIdentityCurve, LUT_SIZE } from '../core/curves';
 import { cropMatrix, orientMatrix, uprightMatrix, orientedDims, outputDims, k1Of, uToS, qToS } from '../core/geometry';
@@ -191,6 +192,11 @@ export class Renderer {
   }
 
   /** Завантажити 3D LUT (дані RGB float, розмір n³, r — найшвидший індекс). */
+  ensureProfile(r: Recipe) {
+    if (r.profile.id === 'standard' || this.profKey === r.profile.id) return;
+    const d = buildProfile(r.profile.id);
+    if (d) this.setLut3D('profile', r.profile.id, PROFILE_N, d);
+  }
   setLut3D(kind: 'profile' | 'lut', key: string, n: number, rgb: Float32Array | null) {
     const gl = this.gl;
     if (kind === 'profile' ? this.profKey === key : this.lutKey === key) return;
@@ -581,6 +587,7 @@ export class Renderer {
     const mx = Math.max(ow, oh);
     this.updateCurves(r);
     this.updateMasks(r);
+    this.ensureProfile(r);
     const coef = this.pool.get('aCoef'), haze = this.pool.get('aHz');
     this.draw(this.progs.develop, out, (p) => {
       this.bindTex(p, 'uB', 0, B.t); this.bindTex(p, 'uT', 1, T.t);

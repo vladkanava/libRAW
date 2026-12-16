@@ -150,6 +150,16 @@ test('нуль = без змін; напрям кожного параметра
   await check('градація: загальне зелене', { 'grade.global': { h: 120, s: 80, l: 0 } }, (s) => s['rampMid.g'] > s['rampMid.r'] + 2, (s) => `G−R ${(s['rampMid.g'] - s['rampMid.r']).toFixed(1)}`);
   await check('градація: яскравість середніх +80', { 'grade.midtones': { h: 0, s: 0, l: 80 } }, (s, b) => s['rampMid.l'] > b['rampMid.l'] + 3, d('rampMid.l'));
   await check('калібрування: відтінок червоного', { 'calibration.redHue': 60 }, (s, b) => Math.abs(s['c0.g'] - b['c0.g']) + Math.abs(s['c0.b'] - b['c0.b']) > 4, d('c0.g'));
+  await check('калібрування: насиченість синього +80', { 'calibration.blueSat': 80 }, (s, b) => s['c5.sat'] > b['c5.sat'] + 4, d('c5.sat'));
+  await check('калібрування: відтінок тіней +100 → пурпурні тіні', { 'calibration.shadowTint': 100 }, (s, b) => (s['dark.r'] + s['dark.b']) / 2 - s['dark.g'] > (b['dark.r'] + b['dark.b']) / 2 - b['dark.g'] + 2, d('dark.g'));
+  await check('профіль «Яскравий» насиченіший', { profile: { id: 'vivid', amount: 100 } }, (s, b) => s['c3.sat'] > b['c3.sat'] + 4 && s['pastel.sat'] > b['pastel.sat'], d('c3.sat'));
+  const v200 = await run(page, { profile: { id: 'vivid', amount: 200 } });
+  await check('профіль: сила 200 % сильніша за 100 %', { profile: { id: 'vivid', amount: 100 } }, (s) => v200['c3.sat'] > s['c3.sat'] + 2, (s) => `${s['c3.sat'].toFixed(1)} → ${v200['c3.sat'].toFixed(1)}`);
+  await check('профіль: сила 0 % = без змін', { profile: { id: 'vivid', amount: 0 } }, (s) => s.maxd <= 1, (s) => `max |Δ| ${s.maxd}`);
+  await check('профіль «Монохром» — сірий', { profile: { id: 'mono', amount: 100 } }, (s) => [0, 1, 2, 3, 4, 5, 6, 7].every((i) => s['c' + i + '.sat'] < 3), (s) => `макс. ${Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => s['c' + i + '.sat'])).toFixed(1)}`);
+  await check('профіль «Нейтральний» м’якший', { profile: { id: 'neutral', amount: 100 } }, (s, b) => s['ramp.sd'] < b['ramp.sd'] && s['c3.sat'] < b['c3.sat'], d('ramp.sd'));
+  await check('профіль «Портрет» береже шкіру', { profile: { id: 'portrait', amount: 100 } }, (s, b) => s['skin.sat'] <= b['skin.sat'] + 0.5, d('skin.sat'));
+  await check('профіль «Пейзаж»: зелене насиченіше', { profile: { id: 'landscape', amount: 100 } }, (s, b) => s['c3.sat'] > b['c3.sat'] + 3, d('c3.sat'));
   await check('без смуг: контраст +80 на шкалі', { contrast: 80 }, (s) => s.maxStep < 3.5 && s.nonMono === 0, (s) => `макс. крок ${s.maxStep.toFixed(2)}, немонотонних ${s.nonMono}`);
   console.log(res.join('\n'));
 
@@ -166,7 +176,7 @@ test('нуль = без змін; напрям кожного параметра
     ['grade.blending', 0, 100], ['grade.balance', -100, 100],
     ['calibration.shadowTint', -100, 100], ['calibration.redHue', -100, 100], ['calibration.redSat', -100, 100], ['calibration.greenHue', -100, 100], ['calibration.greenSat', -100, 100], ['calibration.blueHue', -100, 100], ['calibration.blueSat', -100, 100],
     ['optics.distortion', -100, 100], ['optics.vignette', -100, 100], ['optics.ca', -100, 100], ['optics.defringePurple', 0, 100], ['optics.defringeGreen', 0, 100],
-    ['crop.angle', -45, 45],
+    ['crop.angle', -45, 45], ['profile.amount', 0, 200],
   ];
   const bad: string[] = [];
   for (const [k, lo, hi] of ext) for (const v of [lo, hi]) {

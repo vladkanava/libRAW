@@ -188,3 +188,26 @@ test('автовирівнювання на нахиленому фото', asyn
   console.log('знайдено кут', r.crop.angle);
   expect(Math.abs(r.crop.angle - -5)).toBeLessThan(0.8);
 });
+
+test('профіль і калібрування в панелі «Колір»', async ({ page }) => {
+  await page.goto('./');
+  const fc = page.waitForEvent('filechooser');
+  await page.getByTestId('import').click();
+  (await fc).setFiles(path.join(path.resolve('tests/fixtures'), 'landscape.jpg'));
+  await page.locator('.cell').first().click();
+  await expect(page.locator('.msg')).toBeHidden({ timeout: 60000 });
+  await page.locator('.tab[data-tool="color"]').click();
+  await page.locator('.chip', { hasText: 'Яскравий' }).click();
+  let r = await page.evaluate(() => (window as any).app.editor.recipe.profile);
+  expect(r).toEqual({ id: 'vivid', amount: 100 });
+  const sl = page.locator('.panel .sl[data-label="Сила профілю"]');
+  await sl.locator('.val').click(); await sl.locator('input').fill('150'); await sl.locator('input').press('Enter');
+  r = await page.evaluate(() => (window as any).app.editor.recipe.profile);
+  expect(r.amount).toBe(150);
+  const cal = page.locator('.panel .sl[data-label="Синій: насиченість"]');
+  await cal.locator('.val').click(); await cal.locator('input').fill('40'); await cal.locator('input').press('Enter');
+  expect(await page.evaluate(() => (window as any).app.editor.recipe.calibration.blueSat)).toBe(40);
+  await page.screenshot({ path: 'tests/out/profile.png' });
+  await page.locator('.chip', { hasText: 'Стандартний' }).click();
+  expect(await page.locator('.panel .sl[data-label="Сила профілю"]').count()).toBe(0);
+});

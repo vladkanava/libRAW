@@ -89,6 +89,19 @@ export const colorPanel: PanelDef = {
       ed.slider('vibrance', 'Вібрація', -100, 100).el,
       ed.slider('saturation', 'Насиченість', -100, 100).el,
       h('div', { class: 'row' }, resetRow(ed, ['temp', 'tint', 'vibrance', 'saturation'], 'Колір')),
+      h('h3', null, 'Профіль'),
+      h('div', { class: 'chips inpanel', role: 'group', 'aria-label': 'Профіль' }, ...PROFILES.map((p) =>
+        h('button', { class: 'chip' + (ed.recipe.profile.id === p.id ? ' on' : ''), 'aria-pressed': String(ed.recipe.profile.id === p.id), onclick: () => { const r = structuredClone(ed.recipe); r.profile = { id: p.id, amount: r.profile.id === p.id ? r.profile.amount : 100 }; ed.setRecipe(r, 'Профіль: ' + p.label); } }, p.label))),
+      ed.recipe.profile.id !== 'standard' ? ed.slider('profile.amount', 'Сила профілю', 0, 200, 1, 100, (v) => v + ' %').el : '',
+      h('h3', null, 'Калібрування'),
+      ed.slider('calibration.shadowTint', 'Відтінок тіней', -100, 100).el,
+      ed.slider('calibration.redHue', 'Червоний: відтінок', -100, 100).el,
+      ed.slider('calibration.redSat', 'Червоний: насиченість', -100, 100).el,
+      ed.slider('calibration.greenHue', 'Зелений: відтінок', -100, 100).el,
+      ed.slider('calibration.greenSat', 'Зелений: насиченість', -100, 100).el,
+      ed.slider('calibration.blueHue', 'Синій: відтінок', -100, 100).el,
+      ed.slider('calibration.blueSat', 'Синій: насиченість', -100, 100).el,
+      h('div', { class: 'row' }, resetRow(ed, ['calibration', 'profile'], 'Профіль і калібрування')),
     );
   },
   leave({ ed }) { ed.stageHandler = null; },
@@ -149,6 +162,7 @@ export const detailPanel: PanelDef = {
 import { presetsPanel } from './presetsPanel';
 import { curvesPanel, mixerPanel, gradingPanel, cropPanel } from './panels2';
 import { healPanel } from './healPanel';
+import { PROFILES } from '../core/profiles';
 import { geometryPanel } from './geometryPanel';
 import { masksPanel } from './masksPanel';
 export const PANELS: PanelDef[] = [presetsPanel, cropPanel, geometryPanel, lightPanel, curvesPanel, colorPanel, mixerPanel, gradingPanel, effectsPanel, detailPanel, masksPanel, healPanel];
