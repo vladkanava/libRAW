@@ -24,8 +24,13 @@ export function exportOptionsForm(o: ExportOpts, dims: (le: number | null) => [n
   const qRow = h('div', { class: 'row' }, h('span', { style: 'min-width:92px;color:var(--tx2)' }, 'Якість'), q, qv);
   const sizeInfo = h('div', { class: 'report' });
   const wmText = h('input', { value: o.watermark?.text ?? '', placeholder: 'Текст водяного знака', style: 'flex:1' }) as HTMLInputElement;
-  wmText.addEventListener('input', () => { o.watermark = wmText.value ? { text: wmText.value, size: o.watermark?.size ?? 30, opacity: o.watermark?.opacity ?? 70, pos: o.watermark?.pos ?? 'br' } : null; onChange(); });
-  const render = () => { qRow.classList.toggle('hidden', o.format !== 'jpeg'); const [w, hh] = dims(o.longEdge); sizeInfo.textContent = `Розмір: ${w} × ${hh} px (${((w * hh) / 1e6).toFixed(1)} Мп)`; };
+  wmText.addEventListener('input', () => { o.watermark = wmText.value ? { text: wmText.value, size: o.watermark?.size ?? 30, opacity: o.watermark?.opacity ?? 70, pos: o.watermark?.pos ?? 'br' } : null; onChange(); render(); });
+  const wm = () => o.watermark ?? { text: '', size: 30, opacity: 70, pos: 'br' };
+  const wmOpts = h('div', null,
+    seg('Позиція', [['tl', '↖'], ['tr', '↗'], ['c', 'Центр'], ['bl', '↙'], ['br', '↘']], () => wm().pos, (v) => { if (o.watermark) o.watermark.pos = v; }),
+    seg('Розмір знака', [[15, 'Малий'], [30, 'Середній'], [60, 'Великий']], () => wm().size, (v) => { if (o.watermark) o.watermark.size = v; }),
+    seg('Прозорість', [[40, '40 %'], [70, '70 %'], [100, '100 %']], () => wm().opacity, (v) => { if (o.watermark) o.watermark.opacity = v; }));
+  const render = () => { wmOpts.classList.toggle('hidden', !o.watermark); qRow.classList.toggle('hidden', o.format !== 'jpeg'); const [w, hh] = dims(o.longEdge); sizeInfo.textContent = `Розмір: ${w} × ${hh} px (${((w * hh) / 1e6).toFixed(1)} Мп)`; };
   wrap.append(
     seg('Формат', [['jpeg', 'JPEG'], ['png', 'PNG'], ['tiff', 'TIFF']], () => o.format, (v) => (o.format = v)),
     qRow,
@@ -34,6 +39,7 @@ export function exportOptionsForm(o: ExportOpts, dims: (le: number | null) => [n
     seg('Колір', [['p3', 'Display P3'], ['srgb', 'sRGB']], () => o.space, (v) => (o.space = v)),
     seg('Різкість виводу', [[0, 'Немає'], [0.25, 'Слабка'], [0.5, 'Середня'], [0.9, 'Сильна']], () => o.outputSharpen, (v) => (o.outputSharpen = v)),
     h('div', { class: 'row' }, h('span', { style: 'min-width:92px;color:var(--tx2)' }, 'Водяний знак'), wmText),
+    wmOpts,
     sizeInfo,
   );
   render();

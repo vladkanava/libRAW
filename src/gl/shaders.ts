@@ -583,6 +583,7 @@ uniform sampler2D uC; uniform sampler2D uS; // проявлене, розмит�
 uniform vec4 uOut;   // x0,y0 у робочій текстурі (px), масштаб читання (робочі px / вихідні px)
 uniform vec2 uCTexel;
 uniform float uSharp, uSharpDetail, uSharpMask;
+uniform float uOutSharp; // різкість для виводу: на масштабі пікселя результату
 uniform vec4 uVig;   // сила, середина, округлість, розтушування
 uniform float uVigHi;
 uniform vec3 uGrain; // сила, розмір, шорсткість
@@ -625,6 +626,15 @@ void main(){
     }
     float nv = vY + amt * 1.6 * d * m;
     float nY = toL(max(nv, 0.0));
+    c *= Y > 1e-5 ? nY / Y : 1.0;
+  }
+  if (uOutSharp > 0.0) {
+    vec2 t = uCTexel * max(uOut.z, 1.0);
+    float Y = max(lum(c), 0.0); float vY = toG(Y);
+    float nb = toG(max(lum(texture(uC, uvw + vec2(t.x, 0.0)).rgb), 0.0)) + toG(max(lum(texture(uC, uvw - vec2(t.x, 0.0)).rgb), 0.0))
+             + toG(max(lum(texture(uC, uvw + vec2(0.0, t.y)).rgb), 0.0)) + toG(max(lum(texture(uC, uvw - vec2(0.0, t.y)).rgb), 0.0));
+    float d = clamp(vY - nb * 0.25, -0.1, 0.1);
+    float nY = toL(max(vY + uOutSharp * 1.4 * d, 0.0));
     c *= Y > 1e-5 ? nY / Y : 1.0;
   }
   // віньєтка після кадрування

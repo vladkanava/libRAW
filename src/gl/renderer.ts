@@ -568,7 +568,7 @@ export class Renderer {
     this.developPass(r, C, Bt, T, reg, texel, ref, opts);
     // різкість: розмита гамма-яскравість
     const S = this.tex(pfx + 'S', reg.w, reg.h, 2), S2 = this.tex(pfx + 'S2', reg.w, reg.h, 2);
-    const sharpOn = !opts.noSharpen && (r.sharpen.amount > 0 || (opts.outputSharpen ?? 0) > 0 || r.masks.some((m) => m.adj.sharpness > 0));
+    const sharpOn = !opts.noSharpen && (r.sharpen.amount > 0 || r.masks.some((m) => m.adj.sharpness > 0));
     if (sharpOn) {
       this.draw(this.progs.luma, S, (p) => { this.bindTex(p, 'uA', 0, C.t); p.f('uTexel', ...texel); p.i('uMode', 1); });
       this.blur(S, S2, Math.max(0.35, r.sharpen.radius * 0.85 * ref * 1.6), texel);
@@ -614,8 +614,8 @@ export class Renderer {
       p.f('uOut', ...outOff, 0);
       p.f('uCTexel', 1 / reg.w, 1 / reg.h);
       p.f('uWork', reg.x0, reg.y0, reg.w, reg.h); p.f('uFull', reg.fullW, reg.fullH);
-      const sa = sharpOn ? r.sharpen.amount / 100 + (opts.outputSharpen ?? 0) : 0;
-      p.f('uSharp', sa); p.f('uSharpDetail', r.sharpen.detail / 100); p.f('uSharpMask', r.sharpen.masking / 100);
+      const sa = sharpOn ? r.sharpen.amount / 100 : 0;
+      p.f('uSharp', sa); p.f('uOutSharp', opts.noSharpen ? 0 : opts.outputSharpen ?? 0); p.f('uSharpDetail', r.sharpen.detail / 100); p.f('uSharpMask', r.sharpen.masking / 100);
       const v = r.vignette;
       p.f('uVig', v.amount / 100, v.midpoint / 100, v.roundness / 100, v.feather / 100); p.f('uVigHi', v.highlights / 100);
       p.f('uGrain', r.grain.amount / 100, r.grain.size / 100, r.grain.roughness / 100);
