@@ -13,7 +13,7 @@ import { renderThumb, exportPhoto } from './batch';
 import { exportOptionsForm, loadExportOpts } from './exportSheet';
 import { backupCatalog, restoreCatalog } from '../store/backup';
 
-export const IMAGE_ACCEPT = 'image/*,.heic,.heif,.jpg,.jpeg,.png';
+export const IMAGE_ACCEPT = 'image/*,.heic,.heif,.jpg,.jpeg,.png,.dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.srw';
 
 type Sort = 'added' | 'taken' | 'name' | 'rating';
 interface Filter { kind: 'all' | 'album' | 'rating' | 'flag' | 'rejected' | 'edited'; album?: string; rating?: number }
