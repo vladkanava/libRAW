@@ -99,6 +99,9 @@ export function computeAI(ren: Renderer, r: Recipe, targets: RasterTarget[]): Pr
   if (!need.length) return Promise.resolve(true);
   const pk = keyOf(ren, r, need.join(','));
   const ex = pending.get(pk); if (ex) return ex;
+  // ключі кешу фіксуються зараз: за час роботи воркера може відкритися інше фото (свайп) чи змінитися геометрія —
+  // тоді маска цього фото не має потрапити під ключ іншого
+  const keys = new Map(need.map((t) => [t, keyOf(ren, r, t)] as const));
   const p = (async () => {
     if (!ren.src) return false;
     // оригінальні кольори без правок і без кадрування, але з орієнтацією/геометрією (q-кадр)
@@ -128,12 +131,12 @@ export function computeAI(ren: Renderer, r: Recipe, targets: RasterTarget[]): Pr
     const res: WRes = { w, h, masks: {}, stats: {} };
     for (const p of parts) {
       if (!p) continue;
-      if (p.error || !p.masks) { console.error(p.error); toast((depT.length && !segT.length ? 'Карта глибини не вдалася: ' : 'AI-маска не вдалася: ') + (p.error ?? ''), true, 5000); for (const t of need) failed.add(keyOf(ren, r, t)); return false; }
+      if (p.error || !p.masks) { console.error(p.error); toast((depT.length && !segT.length ? 'Карта глибини не вдалася: ' : 'AI-маска не вдалася: ') + (p.error ?? ''), true, 5000); for (const t of need) failed.add(keys.get(t)!); return false; }
       Object.assign(res.masks!, p.masks); Object.assign(res.stats!, p.stats); res.w = p.w; res.h = p.h;
     }
     for (const t of need) {
       const d = res.masks![t]; if (!d) continue;
-      cache.set(keyOf(ren, r, t), { w: res.w, h: res.h, data: d, resized: new Map() });
+      cache.set(keys.get(t)!, { w: res.w, h: res.h, data: d, resized: new Map() });
     }
     (globalThis as unknown as { __aiStats?: unknown }).__aiStats = res.stats;
     for (const f of listeners) f();

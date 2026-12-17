@@ -536,7 +536,8 @@ export const cropPanel: PanelDef = {
     el.append(ang.el);
     el.append(h('div', { class: 'row' },
       h('button', { class: 'txtbtn', onclick: async () => {
-        const a = await autoAngle(ed);
+        const pid = ed.photo.id; const a = await autoAngle(ed);
+        if (ed.photo.id !== pid) return; // тим часом відкрито інше фото — кут не для нього
         if (a == null) { toast('Прямих ліній не знайдено — вирівняйте кут вручну'); return; }
         const d = structuredClone(ed.recipe); d.crop.angle = Math.round(a * 10) / 10;
         const ar = aspectValue(ed, d.crop.aspect) ?? (d.crop.cw * orientedDims(d, sw, sh)[0]) / (d.crop.ch * orientedDims(d, sw, sh)[1]);
