@@ -79,10 +79,13 @@
 .sl .hd .val { min-height: 32px; }
 
 /* Аркуші: скло, великі радіуси, пружинна поява; тло затемнюється плавно */
-.sheetbg { background: rgba(0, 0, 0, .38); animation: fade-in .25s ease both; }
+/* затемнення — окремим шаром: предок із анімацією прозорості вимкнув би розмиття фону під аркушем */
+.sheetbg { background: transparent; }
+.sheetbg > .sheet { position: relative; z-index: 1; }
+.sheetbg::before { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .38); animation: fade-in .25s ease both; pointer-events: none; }
 .sheet { background: var(--glass-strong); border-radius: 30px 30px 0 0; border: .5px solid var(--glass-edge); border-bottom: 0; box-shadow: var(--glass-hi), 0 -10px 40px rgba(0, 0, 0, .4); animation: sheet-in .55s var(--spring) both; }
 .sheet::before { content: ""; display: block; width: 38px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .25); margin: -4px auto 10px; }
-.sheetbg.closing { animation: fade-out .2s ease both; }
+.sheetbg.closing::before { animation: fade-out .2s ease both; }
 .sheetbg.closing .sheet { animation: sheet-out .22s ease-in both; }
 .sheet .li { border-bottom-color: rgba(255, 255, 255, .08); min-height: 48px; }
 @keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
