@@ -394,7 +394,7 @@ export class Editor {
       if (pts.size === 0) {
         if (!moved && !handled && e.type === 'pointerup') {
           const now = e.timeStamp;
-          if (now - lastTap < 300) { // подвійний дотик: 1× ↔ 3×
+          if (now - lastTap < 400) { // подвійний дотик: 1× ↔ 3×
             this.view = this.view.zoom > 1.01 ? { zoom: 1, panX: 0, panY: 0 } : { zoom: 3, panX: 0, panY: 0 };
             lastTap = 0;
           } else lastTap = now;

@@ -100,7 +100,7 @@ export function sheet(title: string, build: (body: HTMLElement, close: () => voi
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { bg.remove(); return; }
     // аркуш, що зникає, — лише картинка: недоступний для дотиків і читачів екрана, не плутається з новим
     bg.classList.add('closing'); bg.style.pointerEvents = 'none'; bg.inert = true; bg.setAttribute('aria-hidden', 'true');
-    bg.querySelectorAll('[aria-label]').forEach((e) => e.removeAttribute('aria-label'));
+    bg.querySelectorAll('[aria-label], [data-testid]').forEach((e) => { e.removeAttribute('aria-label'); e.removeAttribute('data-testid'); });
     setTimeout(() => bg.remove(), 230);
   };
   bg.addEventListener('pointerdown', (e) => { if (e.target === bg) close(); });
