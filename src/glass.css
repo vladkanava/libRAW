@@ -156,3 +156,5 @@ select { min-height: 44px; }
 }
 /* назва пресета під мініатюрою — теж ціль дотику 44 pt (Safari не розтягує кнопку сам) */
 .pcell .nm { display: block; width: 100%; min-height: 44px; margin-top: -6px; line-height: 1.2; padding: 0 2px; }
+/* iOS Safari наближає сторінку при фокусі на полі зі шрифтом < 16 px і лишає її наближеною — поля 16 px */
+input, select, textarea, .sl input.num { font-size: 16px; }

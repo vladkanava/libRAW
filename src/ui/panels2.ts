@@ -70,7 +70,7 @@ export function curveCanvas(ed: Editor, getPts?: () => Pt[], color = '#e6e6e6') 
     }
   };
   // жести: торкнутися точки — тягнути; торкнутися поза точкою — додати; витягнути за межі — видалити; подвійний дотик — видалити
-  let drag = -1; let lastTap = 0; let lastIdx = -1; let removed = false;
+  let drag = -1; let lastTap = 0; let lastIdx = -1; let removed = false; let downAt = [0, 0];
   const toXY = (e: PointerEvent): [number, number] => {
     const r = cv.getBoundingClientRect(); const P = 10;
     return [(e.clientX - r.left - P) / (r.width - 2 * P), 1 - (e.clientY - r.top - P) / (r.height - 2 * P)];
@@ -83,10 +83,10 @@ export function curveCanvas(ed: Editor, getPts?: () => Pt[], color = '#e6e6e6') 
     const p = pts();
     let best = -1, bd = 26;
     p.forEach(([px, py], i) => { const dd = Math.hypot((px - x) * r.width, (py - y) * r.height); if (dd < bd) { bd = dd; best = i; } });
-    if (best >= 0 && e.timeStamp - lastTap < 320 && lastIdx === best && best > 0 && best < p.length - 1) {
+    if (best >= 0 && e.timeStamp - lastTap < 400 && lastIdx === best && best > 0 && best < p.length - 1) {
       p.splice(best, 1); ed.commit('Крива: точку видалено'); draw(); drag = -1; lastTap = 0; return;
     }
-    lastTap = e.timeStamp; lastIdx = best;
+    lastTap = e.timeStamp; lastIdx = best; downAt = [e.clientX, e.clientY];
     if (best < 0) {
       if (p.length >= 16) return;
       const nx = clamp(x, 0.005, 0.995);
@@ -100,6 +100,8 @@ export function curveCanvas(ed: Editor, getPts?: () => Pt[], color = '#e6e6e6') 
   });
   cv.addEventListener('pointermove', (e) => {
     if (drag < 0) return;
+    // перетягування — не перший дотик подвійного: наступне торкання точки її не видаляє
+    if (Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) lastTap = 0;
     const p = pts();
     const [x, y] = toXY(e);
     const inner = drag > 0 && drag < p.length - 1;
