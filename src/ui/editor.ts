@@ -178,8 +178,8 @@ export class Editor {
   revealTab(smooth: boolean) {
     const t = this.tabsEl, b = t.querySelector<HTMLElement>('.tab.on'); if (!b || !t.clientWidth) return;
     const l = b.offsetLeft, r = l + b.offsetWidth, behavior: ScrollBehavior = smooth ? 'smooth' : 'auto';
-    if (l < t.scrollLeft) t.scrollTo({ left: l - 8, behavior });
-    else if (r > t.scrollLeft + t.clientWidth) t.scrollTo({ left: r - t.clientWidth + 8, behavior });
+    if (l < t.scrollLeft + 6) t.scrollTo({ left: l - 14, behavior });
+    else if (r > t.scrollLeft + t.clientWidth - 6) t.scrollTo({ left: r - t.clientWidth + 14, behavior });
   }
   refreshPanel() {
     const p = PANELS.find((x) => x.id === this.tool) ?? PANELS[0];

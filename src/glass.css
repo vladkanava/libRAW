@@ -169,3 +169,5 @@ html.solid .quick .ib { -webkit-backdrop-filter: none; backdrop-filter: none; ba
 .fab[disabled] { opacity: .55; box-shadow: var(--glass-hi); }
 /* поки відкритий аркуш, плаваючі кнопки не просвічують крізь нього */
 #app:has(.sheetbg:not(.closing)) .fab { opacity: 0; pointer-events: none; }
+/* запас на початку й у кінці капсули вкладок: крайня вкладка не заходить під закруглений край */
+.tabs::before, .tabs::after { content: ""; flex: 0 0 6px; }
