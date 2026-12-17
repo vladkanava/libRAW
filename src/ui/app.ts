@@ -25,7 +25,7 @@ export class App implements EditorHost {
   thumbs = new Map<string, string>();
   editor: Editor | null = null;
   libEl!: HTMLElement; topEl!: HTMLElement; chipsEl!: HTMLElement;
-  selecting = false; selected = new Set<string>();
+  selecting = false; selected = new Set<string>(); fabEl?: HTMLButtonElement; actEl?: HTMLButtonElement;
   sort: Sort = (localStorage.getItem('proyavka.sort') as Sort) || 'added';
   filter: Filter = { kind: 'all' };
 
@@ -52,18 +52,23 @@ export class App implements EditorHost {
     this.topEl = h('div', { class: 'top' });
     this.chipsEl = h('div', { class: 'chips' });
     this.libEl = h('div', { class: 'lib' });
-    const fab = h('button', { class: 'fab', onclick: () => this.importPhotos(), 'data-testid': 'import' }, '+ Додати фото');
-    this.root.append(this.topEl, this.chipsEl, this.libEl, fab);
+    this.fabEl = h('button', { class: 'fab', onclick: () => this.importPhotos(), 'data-testid': 'import' }, '+ Додати фото');
+    // у режимі вибору внизу (зона великого пальця) — «Дії з n фото» замість «Додати фото»
+    this.actEl = h('button', { class: 'fab', 'data-testid': 'batch-actions', onclick: () => this.batchMenu() }, 'Дії');
+    this.root.append(this.topEl, this.chipsEl, this.libEl, this.fabEl, this.actEl);
     this.renderTop(); this.renderChips(); this.renderGrid();
   }
 
   renderTop() {
     const t = this.topEl; t.innerHTML = '';
+    if (this.fabEl && this.actEl) {
+      this.fabEl.hidden = this.selecting; this.actEl.hidden = !this.selecting;
+      this.actEl.disabled = !this.selected.size; this.actEl.textContent = this.selected.size ? `Дії з ${this.selected.size} фото` : 'Виберіть фото';
+    }
     if (this.selecting) {
       t.append(h('button', { class: 'txtbtn', onclick: () => { this.selecting = false; this.selected.clear(); this.renderTop(); this.renderGrid(); } }, 'Скасувати'),
         h('h1', null, `Вибрано: ${this.selected.size}`),
-        h('button', { class: 'txtbtn', onclick: () => { const vis = this.visiblePhotos(); if (this.selected.size === vis.length) this.selected.clear(); else vis.forEach((p) => this.selected.add(p.id)); this.renderTop(); this.renderGrid(); } }, 'Усі'),
-        h('button', { class: 'txtbtn primary', 'data-testid': 'batch-actions', disabled: !this.selected.size, onclick: () => this.batchMenu() }, 'Дії'));
+        h('button', { class: 'txtbtn', onclick: () => { const vis = this.visiblePhotos(); if (this.selected.size === vis.length) this.selected.clear(); else vis.forEach((p) => this.selected.add(p.id)); this.renderTop(); this.renderGrid(); } }, 'Усі'));
     } else {
       t.append(h('h1', null, 'Проявка'),
         h('button', { class: 'txtbtn', 'data-testid': 'select', onclick: () => { this.selecting = true; this.renderTop(); this.renderGrid(); } }, 'Вибрати'),

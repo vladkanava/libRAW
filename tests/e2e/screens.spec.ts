@@ -27,12 +27,12 @@ for (const mode of ['glass', 'solid'] as const) {
     if (mode === 'solid') await reduceTransparency(page);
     await page.goto('./');
     await page.evaluate(() => localStorage.setItem('proyavka.healHint', '1'));
-    await page.locator('.fab').waitFor();
+    await page.getByTestId('import').waitFor();
     if (mode === 'solid') {
-      const bf = await page.evaluate(() => getComputedStyle(document.querySelector('.fab')!).backdropFilter);
+      const bf = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="import"]')!).backdropFilter);
       expect(bf === 'none' || bf === '').toBe(true);
     } else {
-      const bf = await page.evaluate(() => getComputedStyle(document.querySelector('.fab')!).backdropFilter);
+      const bf = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="import"]')!).backdropFilter);
       expect(bf).toContain('blur');
     }
     await shot(page, `${mode}-01-library-empty`);

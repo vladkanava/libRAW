@@ -165,3 +165,7 @@ input, select, textarea, .sl input.num { font-size: 16px; }
 .stage[data-tool="crop"] .quick { display: none; }
 html.solid .quick .ib { -webkit-backdrop-filter: none; backdrop-filter: none; background: #2c2c2e; }
 @media (prefers-reduced-transparency: reduce) { .quick .ib { -webkit-backdrop-filter: none; backdrop-filter: none; background: #2c2c2e; } }
+.fab[hidden] { display: none; }
+.fab[disabled] { opacity: .55; box-shadow: var(--glass-hi); }
+/* поки відкритий аркуш, плаваючі кнопки не просвічують крізь нього */
+#app:has(.sheetbg:not(.closing)) .fab { opacity: 0; pointer-events: none; }
