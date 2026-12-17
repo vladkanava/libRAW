@@ -28,7 +28,9 @@ export type MaskComp = BrushComp | LinearComp | RadialComp | ColorComp | LumaCom
 
 export interface Mask { id: string; name: string; amount: number; invert: boolean; comps: MaskComp[]; adj: LocalAdj }
 
-export interface HealSpot { id: string; mode: 'heal' | 'clone' | 'remove'; x: number; y: number; sx: number; sy: number; r: number; feather: number; opacity: number }
+/** Пляма відновлення. Без pts — коло з центром (x, y) (старий формат); з pts — мазок пензля: ламана [x0,y0,x1,y1,…]
+ *  у q-кадрі, r — радіус пензля. Джерело — той самий мазок, зсунутий на (sx − x, sy − y). */
+export interface HealSpot { id: string; mode: 'heal' | 'clone' | 'remove'; x: number; y: number; sx: number; sy: number; r: number; feather: number; opacity: number; pts?: number[] }
 
 export interface PointColorEntry { L: number; C: number; h: number; hueShift: number; satShift: number; lumShift: number; range: number }
 
@@ -137,6 +139,13 @@ export function normalizeRecipe(r: Partial<Recipe> | null | undefined): Recipe {
   };
   const out = merge(d, src) as Recipe;
   if (out.lensBlur.focus === 0.2 && out.lensBlur.range === 0.2) { out.lensBlur.focus = 20; out.lensBlur.range = 20; } // старий формат 0..1
+  // плями відновлення: відкинути пошкоджені, мазки — парна кількість чисел, не більше 16 точок
+  out.heal = (Array.isArray(out.heal) ? out.heal : []).filter((h) => h && [h.x, h.y, h.sx, h.sy, h.r].every((v) => typeof v === 'number' && isFinite(v)) && h.r > 0).map((h) => {
+    const sp: HealSpot = { id: String(h.id ?? Math.random().toString(36).slice(2)), mode: h.mode === 'clone' || h.mode === 'heal' ? h.mode : 'remove', x: h.x, y: h.y, sx: h.sx, sy: h.sy, r: h.r,
+      feather: typeof h.feather === 'number' ? h.feather : 40, opacity: typeof h.opacity === 'number' ? h.opacity : 100 };
+    if (Array.isArray(h.pts)) { const p = h.pts.filter((v) => typeof v === 'number' && isFinite(v)).slice(0, 32); if (p.length >= 4 && p.length % 2 === 0) sp.pts = p; }
+    return sp;
+  });
   out.v = 1;
   return out;
 }

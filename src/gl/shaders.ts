@@ -52,11 +52,11 @@ uniform float uCA;      // хроматична аберація
 uniform vec2 uOptVig;   // сила, середина
 uniform vec2 uQAsp;     // аспект кадру q (ow, oh)/max
 uniform int uSpotN;
-uniform vec4 uSpA[24];  // x,y,r,feather (q)
-uniform vec4 uSpB[24];  // sx,sy,opacity,mode(0 heal,1 clone,2 remove)
-uniform vec4 uSpC[24];  // множник кольору (сталий член)
-uniform vec4 uSpD[24];  // градієнт множника по x (на радіус)
-uniform vec4 uSpE[24];  // градієнт множника по y
+uniform vec4 uSpBound[64]; // охопне коло плями: cx, cy (q), радіус (частки довгого боку)
+// рядок i: 0 x,y,r,feather · 1 sx,sy,opacity,mode(0 heal,1 clone,2 remove) · 2–4 множник (сталий, ∂x, ∂y)
+// · 5 кількість точок мазка · 6 рамка поля мазка (x0, y0, x1, y1) · 7 розмір сітки поля (nx, ny) · 8+j точка j (x, y)
+uniform highp sampler2D uSpTex;
+uniform sampler2D uSpGain; // атлас полів множника мазків: плитки 64×64, 8×8
 uniform int uFullFrame; // 1 → q = uv (аналіз усього кадру)
 out vec4 o;
 
@@ -95,20 +95,46 @@ void main(){
   vec2 uv = fullUV();
   vec2 q = uFullFrame == 1 ? uv : qOf(uv);
   vec3 c = sampleQ(q);
-  for (int i = 0; i < 24; i++) {
+  for (int i = 0; i < 64; i++) {
     if (i >= uSpotN) break;
-    vec4 A = uSpA[i]; vec4 B = uSpB[i];
-    float d = length((q - A.xy) * uQAsp) / max(A.z, 1e-5);
-    if (d < 1.0) {
-      float a = (1.0 - smoothstep(1.0 - max(A.w, 0.02), 1.0, d)) * B.z;
-      vec3 s = sampleQ(q + (B.xy - A.xy));
-      if (B.w != 1.0) {
-        vec2 dd = (q - A.xy) * uQAsp / max(A.z, 1e-5);
-        vec3 g = clamp(uSpC[i].rgb + uSpD[i].rgb * dd.x + uSpE[i].rgb * dd.y, vec3(0.25), vec3(4.0));
-        s = max(s * g, vec3(0.0));
+    vec4 Bd = uSpBound[i];
+    if (length((q - Bd.xy) * uQAsp) > Bd.z) continue;
+    vec4 A = texelFetch(uSpTex, ivec2(0, i), 0); vec4 B = texelFetch(uSpTex, ivec2(1, i), 0);
+    int n = int(texelFetch(uSpTex, ivec2(5, i), 0).x + 0.5);
+    float rr = max(A.z, 1e-5);
+    float a; vec3 g;
+    if (n <= 1) {
+      // кругла пляма (старий формат): розтушування всередину кола, множник — площина
+      float d = length((q - A.xy) * uQAsp) / rr;
+      if (d >= 1.0) continue;
+      a = 1.0 - smoothstep(1.0 - max(A.w, 0.02), 1.0, d);
+      vec2 dd = (q - A.xy) * uQAsp / rr;
+      g = texelFetch(uSpTex, ivec2(2, i), 0).rgb + texelFetch(uSpTex, ivec2(3, i), 0).rgb * dd.x + texelFetch(uSpTex, ivec2(4, i), 0).rgb * dd.y;
+    } else {
+      // мазок пензля: відстань до ламаної; розтушування по обидва боки краю мазка; множник інтерполюється вздовж мазка
+      // мазок пензля: відстань до ламаної; розтушування по обидва боки краю; множник — з поля-мембрани (атлас)
+      float dm = 1e9;
+      vec2 p0 = texelFetch(uSpTex, ivec2(8, i), 0).xy;
+      for (int j = 0; j < 15; j++) {
+        if (j >= n - 1) break;
+        vec2 p1 = texelFetch(uSpTex, ivec2(9 + j, i), 0).xy;
+        vec2 av = (q - p0) * uQAsp, bv = (p1 - p0) * uQAsp;
+        float t = clamp(dot(av, bv) / max(dot(bv, bv), 1e-12), 0.0, 1.0);
+        dm = min(dm, length(av - bv * t));
+        p0 = p1;
       }
-      c = mix(c, s, a);
+      float d = dm / rr; float f = max(A.w, 0.02);
+      if (d >= 1.0 + 0.4 * f) continue;
+      a = 1.0 - smoothstep(1.0 - 0.6 * f, 1.0 + 0.4 * f, d);
+      vec4 bb = texelFetch(uSpTex, ivec2(6, i), 0); vec2 nn = texelFetch(uSpTex, ivec2(7, i), 0).xy;
+      vec2 cell = clamp((q - bb.xy) / (bb.zw - bb.xy) * nn, vec2(0.5), nn - 0.5);
+      vec2 tile = vec2(float(i % 8), float(i / 8)) * 64.0;
+      g = texture(uSpGain, (tile + cell) / 512.0).rgb;
     }
+    a *= B.z;
+    vec3 s = sampleQ(q + (B.xy - A.xy));
+    if (B.w != 1.0) s = max(s * clamp(g, vec3(0.25), vec3(4.0)), vec3(0.0));
+    c = mix(c, s, a);
   }
   o = vec4(c, 1.0);
 }`;

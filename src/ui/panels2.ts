@@ -389,7 +389,10 @@ export function reorient(r: Recipe, next: Recipe['orient'], sw: number, sh: numb
     else if (k.type === 'radial') { [k.cx, k.cy] = P(k.cx, k.cy); if (parity) [k.rx, k.ry] = [k.ry, k.rx]; if (mirror) k.angle = -k.angle; }
     else if (k.type === 'brush') for (const d of k.dabs) [d.x, d.y] = P(d.x, d.y);
   }
-  for (const s of out.heal) { [s.x, s.y] = P(s.x, s.y); [s.sx, s.sy] = P(s.sx, s.sy); }
+  for (const s of out.heal) {
+    [s.x, s.y] = P(s.x, s.y); [s.sx, s.sy] = P(s.sx, s.sy);
+    if (s.pts) for (let i = 0; i + 1 < s.pts.length; i += 2) [s.pts[i], s.pts[i + 1]] = P(s.pts[i], s.pts[i + 1]);
+  }
   if (!cropInside(out, sw, sh)) out.crop = shrinkToFit(out, sw, sh);
   return out;
 }

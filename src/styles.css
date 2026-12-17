@@ -131,3 +131,22 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: #ddd; padding: 0
 .comp .cname { flex: 1; font-size: 14px; }
 .txtbtn.sm { height: 28px; padding: 0 10px; font-size: 13px; }
 .txtbtn.danger { color: var(--danger); }
+/* підказка пензля відновлення (перше відкриття) */
+.heal-hint { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: min(78%, 300px); padding: 14px 16px 16px; border-radius: 22px; background: rgba(28,28,30,.62); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 10px 30px rgba(0,0,0,.35); color: #fff; text-align: center; pointer-events: none; animation: hh-in .35s cubic-bezier(.2,.9,.3,1.2) both; }
+.heal-hint svg { width: 100%; height: auto; display: block; }
+.heal-hint .hh-spot { fill: #5a3a2c; }
+.heal-hint .hh-paint { fill: none; stroke: rgba(255,59,48,.55); stroke-width: 22; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 160; stroke-dashoffset: 160; animation: hh-paint 2.4s ease-in-out .3s infinite; }
+.heal-hint .hh-tip { fill: rgba(255,255,255,.28); stroke: #fff; stroke-width: 1.5; }
+.heal-hint .hh-dot { fill: #fff; }
+.heal-hint .hh-finger { offset-path: path('M78 52 C 88 40, 112 40, 120 52 S 104 74, 86 64 S 96 46, 110 56'); animation: hh-move 2.4s ease-in-out .3s infinite; }
+.heal-hint .hh-text { font-size: 15px; font-weight: 600; margin-top: 4px; }
+@keyframes hh-in { from { opacity: 0; transform: translate(-50%,-46%) scale(.94); } }
+@keyframes hh-paint { 0% { stroke-dashoffset: 160; } 70%, 100% { stroke-dashoffset: 0; } }
+@keyframes hh-move { 0% { offset-distance: 0%; opacity: 1; } 70% { offset-distance: 100%; opacity: 1; } 85%, 100% { offset-distance: 100%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .heal-hint { animation: none; }
+  .heal-hint .hh-paint { animation: none; stroke-dashoffset: 0; }
+  .heal-hint .hh-finger { animation: none; offset-distance: 100%; }
+}
+@media (prefers-reduced-transparency: reduce) { .heal-hint { background: #2c2c2e; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+.stage.healing .hist { display: none; }

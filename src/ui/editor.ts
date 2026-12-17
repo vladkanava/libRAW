@@ -38,7 +38,7 @@ export class Editor {
   private raf = 0; private histT = 0; private saveT = 0;
   undoBtn!: HTMLButtonElement; redoBtn!: HTMLButtonElement;
   overlayDraw: ((ctx: CanvasRenderingContext2D) => void) | null = null;
-  stageHandler: { down?(e: PointerEvent, p: [number, number]): boolean; move?(e: PointerEvent, p: [number, number]): void; up?(e: PointerEvent, p: [number, number]): void } | null = null;
+  stageHandler: { down?(e: PointerEvent, p: [number, number]): boolean; move?(e: PointerEvent, p: [number, number]): void; up?(e: PointerEvent, p: [number, number]): void; cancel?(): void } | null = null;
   onRecipeChange: (() => void) | null = null;
   onHistogram: (() => void) | null = null;
   /** Підміна рецепта лише для перегляду (напр. кадрування показує весь кадр). */
@@ -315,11 +315,12 @@ export class Editor {
         handled = !!this.stageHandler?.down?.(e, pos(e));
         if (!handled) {
           clearTimeout(lpT);
-          lpT = window.setTimeout(() => { if (!moved && pts.size === 1) { this.before = true; this.badge.textContent = 'До'; this.badge.classList.remove('hidden'); this.requestRender(); } }, 380);
+          lpT = window.setTimeout(() => { if (!moved && pts.size === 1) this.showBefore(true); }, 380);
         }
       } else if (pts.size === 2) {
         clearTimeout(lpT);
-        if (handled) { this.stageHandler?.up?.(e, pos(e)); handled = false; }
+        // другий палець — масштабування: незавершена дія інструмента скасовується, а не застосовується
+        if (handled) { const h0 = this.stageHandler; if (h0?.cancel) h0.cancel(); else h0?.up?.(e, pos(e)); handled = false; }
         const [a, b] = [...pts.values()];
         start = { d: Math.hypot(a.x - b.x, a.y - b.y), zoom: this.view.zoom, panX: this.view.panX, panY: this.view.panY, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
       }
@@ -358,7 +359,7 @@ export class Editor {
       clearTimeout(lpT);
       if (handled && pts.size === 0) { this.stageHandler?.up?.(e, pos(e)); handled = false; }
       if (pts.size < 2) start = null;
-      if (this.before) { this.before = false; this.badge.classList.add('hidden'); }
+      if (this.before) this.showBefore(false);
       if (pts.size === 0) {
         if (!moved && !handled && e.type === 'pointerup') {
           const now = e.timeStamp;
@@ -372,6 +373,11 @@ export class Editor {
       }
     };
     this.stage.addEventListener('pointerup', up); this.stage.addEventListener('pointercancel', up);
+  }
+  /** Показати фото до правок (довге натискання), з позначкою «До». */
+  showBefore(on: boolean) {
+    if (this.before === on) return;
+    this.before = on; this.badge.textContent = 'До'; this.badge.classList.toggle('hidden', !on); this.requestRender();
   }
   clampPan() {
     const lp = this.ren?.lastPreview; if (!lp) return;

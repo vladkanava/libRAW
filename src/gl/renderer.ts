@@ -1,8 +1,14 @@
 import * as SH from './shaders';
+
+/** Найбільше плям відновлення на фото. */
+export const MAX_HEAL = 64;
+/** Поле множника мазка: клітинок на бік плитки; плиток на бік атласу (8×8 = 64 плями). */
+const HEAL_TILE = 64, HEAL_ATLAS = 8;
 import { buildProfile, PROFILE_N } from '../core/profiles';
 import type { Recipe, Mask } from '../core/recipe';
 import { buildCurveRow, buildMaskCurveRow, isIdentityCurve, LUT_SIZE } from '../core/curves';
 import { cropMatrix, orientMatrix, uprightMatrix, orientedDims, outputDims, k1Of, uToS, qToS } from '../core/geometry';
+import { strokePts, resample, distToPolyline, bounds as strokeBounds, MAX_STROKE_PTS } from '../core/healStroke';
 import { wbMatrix, mul, type Mat3, type Vec3, p3ToOklab, oklabToP3, SRGB_TO_P3, apply, inv, toLinear, IDENT } from '../core/color';
 
 type Tex = { t: WebGLTexture; w: number; h: number; fmt: number; fb?: WebGLFramebuffer };
@@ -391,19 +397,227 @@ export class Renderer {
       p.f('uOptVig', r.optics.vignette / 100, r.optics.vignetteMid / 100);
       p.f('uQAsp', ow / mx, oh / mx);
       p.i('uFullFrame', fullFrame ? 1 : 0);
-      const spots = r.heal.slice(0, 24);
+      const spots = r.heal.slice(0, MAX_HEAL);
       p.i('uSpotN', spots.length);
       if (spots.length) {
-        const A = new Float32Array(96), B = new Float32Array(96), C = new Float32Array(96), D = new Float32Array(96), E = new Float32Array(96);
-        spots.forEach((s, i) => {
-          A.set([s.x, s.y, s.r, s.feather / 100], i * 4);
-          B.set([s.sx, s.sy, s.opacity / 100, s.mode === 'clone' ? 1 : s.mode === 'heal' ? 0 : 2], i * 4);
-          const g = this.healGain(s);
-          C.set([...g[0], 0], i * 4); D.set([...g[1], 0], i * 4); E.set([...g[2], 0], i * 4);
-        });
-        p.f4v('uSpA', A); p.f4v('uSpB', B); p.f4v('uSpC', C); p.f4v('uSpD', D); p.f4v('uSpE', E);
+        const { tex, gain, bound } = this.spotTexture(spots, ow / mx, oh / mx);
+        p.f4v('uSpBound', bound);
+        this.bindTex(p, 'uSpTex', 7, tex);
+        this.bindTex(p, 'uSpGain', 8, gain);
       }
     });
+  }
+
+  /** Текстура даних плям (RGBA32F, рядок на пляму) і охопні кола; кешується за вмістом плям. */
+  private spotTex: { key: string; tex: WebGLTexture; gain: WebGLTexture; bound: Float32Array } | null = null;
+  private spotTexture(spots: Recipe['heal'], ax: number, ay: number): { tex: WebGLTexture; gain: WebGLTexture; bound: Float32Array } {
+    const key = JSON.stringify([spots, ax, ay, this.preHealKey]);
+    if (this.spotTex && this.spotTex.key === key) return this.spotTex;
+    const gl = this.gl; const W = 8 + MAX_STROKE_PTS, H = MAX_HEAL, G = HEAL_TILE, A = HEAL_ATLAS;
+    const data = new Float32Array(W * H * 4); const bound = new Float32Array(H * 4);
+    let gain = this.spotTex?.gain;
+    if (!gain) {
+      gain = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, gain);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, A * G, A * G, 0, gl.RGBA, gl.FLOAT, null);
+      this.params(gl.TEXTURE_2D, gl.LINEAR);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, gain);
+    spots.forEach((s, i) => {
+      const o = i * W * 4; const P = strokePts(s);
+      data.set([s.x, s.y, s.r, s.feather / 100], o);
+      data.set([s.sx, s.sy, s.opacity / 100, s.mode === 'clone' ? 1 : s.mode === 'heal' ? 0 : 2], o + 4);
+      const g = this.healGain(s);
+      data.set([...g[0], 0, ...g[1], 0, ...g[2], 0], o + 8);
+      data.set([P.length, 0, 0, 0], o + 20);
+      if (P.length > 1) {
+        const f = this.strokeField(s, P, ax, ay);
+        data.set([...f.bb, f.nx, f.ny, 0, 0], o + 24);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, (i % A) * G, Math.floor(i / A) * G, G, G, gl.RGBA, gl.FLOAT, f.data);
+      }
+      P.forEach(([x, y], j) => data.set([x, y, 0, 0], o + (8 + j) * 4));
+      const [cx, cy, R] = P.length > 1 ? strokeBounds(P, s.r * 1.45, ax, ay) : [s.x, s.y, s.r];
+      bound.set([cx, cy, R, 0], i * 4);
+    });
+    let tex = this.spotTex?.tex;
+    if (!tex) {
+      tex = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, W, H, 0, gl.RGBA, gl.FLOAT, data);
+      this.params(gl.TEXTURE_2D, gl.NEAREST);
+    } else { gl.bindTexture(gl.TEXTURE_2D, tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.FLOAT, data); }
+    this.spotTex = { key, tex, gain, bound };
+    return this.spotTex;
+  }
+
+  /** Поле множника кольору для мазка — «мембрана»: за межею мазка множник виміряний (ціль / джерело, згладжено),
+   *  усередині — гармонічна інтерполяція (рівняння Лапласа, SOR). Так тон і колір заплатки плавно сходяться з
+   *  оточенням по всьому краю, навіть біля різких переходів (комір, лінія волосся), без швів. Сітка ≤ 64×64,
+   *  кешується за геометрією плями (розтушування й непрозорість на поле не впливають). */
+  private fieldCache = new Map<string, { nx: number; ny: number; bb: [number, number, number, number]; data: Float32Array }>();
+  private strokeField(s: Recipe['heal'][number], P: [number, number][], ax: number, ay: number) {
+    const key = `${this.preHealKey}|${s.mode === 'clone'}|${s.x},${s.y},${s.sx},${s.sy},${s.r}|${s.pts?.join(',')}`;
+    const hit = this.fieldCache.get(key); if (hit) return hit;
+    const G = HEAL_TILE;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of P) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const m = 1.7 * s.r; x0 -= m / ax; x1 += m / ax; y0 -= m / ay; y1 += m / ay;
+    const Wl = (x1 - x0) * ax, Hl = (y1 - y0) * ay; const cs = Math.max(Wl, Hl) / G;
+    const nx = Math.max(2, Math.min(G, Math.ceil(Wl / cs))), ny = Math.max(2, Math.min(G, Math.ceil(Hl / cs)));
+    x1 = x0 + nx * cs / ax; y1 = y0 + ny * cs / ay;
+    const data = new Float32Array(G * G * 4).fill(1);
+    const st = this.preHealStats;
+    const res = { nx, ny, bb: [x0, y0, x1, y1] as [number, number, number, number], data };
+    if (s.mode === 'clone' || !st) { this.fieldCache.set(key, res); return res; }
+    const { w, h } = st; const mx = Math.max(w, h);
+    const dx = s.sx - s.x, dy = s.sy - s.y;
+    const fp = Math.max(1, Math.round(cs * mx / 2)); // півширина ділянки усереднення, пікс. аналізу
+    const box = (x: number, y: number, out: number[]) => {
+      out[0] = out[1] = out[2] = 0; let n = 0; const xi0 = Math.round(x * w), yi0 = Math.round(y * h);
+      const st2 = Math.max(1, Math.round(fp / 2));
+      for (let oy = -fp; oy <= fp; oy += st2) for (let ox = -fp; ox <= fp; ox += st2) {
+        const xi = Math.min(w - 1, Math.max(0, xi0 + ox)), yi = Math.min(h - 1, Math.max(0, yi0 + oy)); const i = (yi * w + xi) * 4;
+        out[0] += st.rgb[i]; out[1] += st.rgb[i + 1]; out[2] += st.rgb[i + 2]; n++;
+      }
+      out[0] /= n; out[1] /= n; out[2] /= n;
+    };
+    const N = nx * ny; const fixed = new Uint8Array(N); const g = new Float32Array(N * 3); const band: number[][] = [[], [], []];
+    const T = [0, 0, 0], S = [0, 0, 0];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x = x0 + (i + 0.5) * cs / ax, y = y0 + (j + 0.5) * cs / ay; const k = j * nx + i;
+      const d = distToPolyline(x, y, P, ax, ay);
+      if (d < s.r * 1.2) continue;
+      fixed[k] = 1; box(x, y, T); box(x + dx, y + dy, S);
+      for (let c = 0; c < 3; c++) { const v = (T[c] + 2e-3) / (S[c] + 2e-3); g[k * 3 + c] = v; if (d < s.r * 1.7) band[c].push(v); }
+    }
+    // стійкість: межові значення обмежені довкола медіани кільця (різкий край не роздуває заплатку)
+    const med = band.map((b) => { if (!b.length) return 1; b.sort((p, q) => p - q); return Math.min(2.2, Math.max(0.45, b[b.length >> 1])); });
+    for (let k = 0; k < N; k++) for (let c = 0; c < 3; c++) {
+      if (fixed[k]) g[k * 3 + c] = Math.min(med[c] * 1.5, Math.max(med[c] / 1.5, g[k * 3 + c]));
+      else g[k * 3 + c] = med[c];
+    }
+    // SOR для рівняння Лапласа всередині мазка (межа — сусідні виміряні клітинки)
+    const om = 1.85;
+    for (let it = 0; it < 500; it++) {
+      let ch = 0;
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        const k = j * nx + i; if (fixed[k]) continue;
+        for (let c = 0; c < 3; c++) {
+          let sum = 0, n = 0;
+          if (i > 0) { sum += g[(k - 1) * 3 + c]; n++; } if (i < nx - 1) { sum += g[(k + 1) * 3 + c]; n++; }
+          if (j > 0) { sum += g[(k - nx) * 3 + c]; n++; } if (j < ny - 1) { sum += g[(k + nx) * 3 + c]; n++; }
+          const v = g[k * 3 + c] + om * (sum / n - g[k * 3 + c]); ch = Math.max(ch, Math.abs(v - g[k * 3 + c])); g[k * 3 + c] = v;
+        }
+      }
+      if (ch < 2e-4) break;
+    }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; data.set([g[k * 3], g[k * 3 + 1], g[k * 3 + 2], 1], (j * G + i) * 4); }
+    if (this.fieldCache.size > 256) this.fieldCache.clear();
+    this.fieldCache.set(key, res);
+    return res;
+  }
+
+  /** Розмір плями для торкання: радіус цятки (темнішої чи світлішої за оточення) у точці q за радіальним профілем
+   *  яскравості; повертає радіус із запасом, не більший за rMax. Якщо цятки не видно — rMax. */
+  fitTapRadius(q: [number, number], rMax: number): number {
+    const st = this.preHealStats; if (!st) return rMax;
+    const { w, h } = st; const mx = Math.max(w, h); const ax = w / mx, ay = h / mx;
+    const L = (x: number, y: number) => {
+      const xi = Math.min(w - 1, Math.max(0, Math.round(x * w))), yi = Math.min(h - 1, Math.max(0, Math.round(y * h)));
+      const i = (yi * w + xi) * 4; return Math.sqrt(Math.max(0, 0.23 * st.rgb[i] + 0.69 * st.rgb[i + 1] + 0.08 * st.rgb[i + 2]));
+    };
+    const Rpx = Math.max(3, rMax * mx * 1.6); const steps = Math.min(60, Math.ceil(Rpx));
+    const prof: number[] = []; const col: number[][] = [];
+    for (let k = 0; k <= steps; k++) {
+      const rr = (k / steps) * Rpx / mx; let v = 0; const A = k ? 24 : 1; const cc = [0, 0, 0];
+      for (let j = 0; j < A; j++) {
+        const an = (j / A) * Math.PI * 2; const x = q[0] + Math.cos(an) * rr / ax, y = q[1] + Math.sin(an) * rr / ay; v += L(x, y);
+        const xi = Math.min(w - 1, Math.max(0, Math.round(x * w))), yi = Math.min(h - 1, Math.max(0, Math.round(y * h))); const i = (yi * w + xi) * 4;
+        for (let c = 0; c < 3; c++) cc[c] += st.rgb[i + c];
+      }
+      prof.push(v / A); col.push(cc.map((z) => z / A));
+    }
+    // центр: найсильніше відхилення в межах перших 40 % профілю (торкання могло бути трохи поруч)
+    const bg = (prof.slice(Math.floor(steps * 0.75)).reduce((a, b) => a + b, 0)) / Math.max(1, steps - Math.floor(steps * 0.75) + 1);
+    const bgc = col[steps]; const dev = (k: number) => Math.abs(prof[k] - bg) + 0.5 * Math.hypot(...[0, 1, 2].map((c) => Math.sqrt(col[k][c]) - Math.sqrt(bgc[c])));
+    let k0 = 0; for (let k = 0; k <= Math.floor(steps * 0.4); k++) if (dev(k) > dev(k0)) k0 = k;
+    const c0 = dev(k0);
+    if (c0 < 0.03) return rMax; // цятки не видно — розмір пензля
+    let k1 = k0; while (k1 < steps && dev(k1) > c0 * 0.25) k1++;
+    const rb = (k1 / steps) * Rpx / mx;
+    return Math.min(rMax, Math.max(2.5 / mx, rb * 1.35 + 1.5 / mx));
+  }
+
+  /** Автоматичне джерело для мазка (або точки): зсув, за якого мазок-джерело не перекриває ціль, лежить у кадрі,
+   *  оточення збігається за структурою й тоном, а всередині джерела немає зайвих деталей (чужих плям, країв).
+   *  Детерміновано: однаковий мазок → однакове джерело. */
+  findStrokeSource(Pin: [number, number][], r: number, exclude: [number, number][] = []): [number, number] {
+    const st = this.preHealStats;
+    const { w, h } = st ?? { w: 1, h: 1 }; const mx = Math.max(w, h); const ax = w / mx, ay = h / mx;
+    const P = Pin.length ? Pin : [[0.5, 0.5] as [number, number]];
+    const [, , bR] = P.length > 1 ? strokeBounds(P, r, ax, ay) : [P[0][0], P[0][1], r];
+    const fallback: [number, number] = [Math.min(1, P[0][0] + 2.5 * r / ax), P[0][1]];
+    if (!st) return fallback;
+    const lum = (x: number, y: number) => {
+      const xi = Math.min(w - 1, Math.max(0, Math.round(x * w))), yi = Math.min(h - 1, Math.max(0, Math.round(y * h)));
+      const i = (yi * w + xi) * 4; return Math.sqrt(Math.max(0, 0.23 * st.rgb[i] + 0.69 * st.rgb[i + 1] + 0.08 * st.rgb[i + 2]));
+    };
+    // щільна сітка: середина (разом із зоною розтушування) і кільце-оточення довкола мазка
+    const D = resample(P, Math.max(r * 0.5, 1.5 / mx), ax, ay);
+    const ring: [number, number][] = []; const inner: [number, number][] = [];
+    {
+      const g = Math.max(r / 3.5, 1 / mx); const [cx, cy, R] = P.length > 1 ? strokeBounds(P, r * 2.3, ax, ay) : [P[0][0], P[0][1], r * 2.3];
+      for (let yy = -R; yy <= R; yy += g) for (let xx = -R; xx <= R; xx += g) {
+        const x = cx + xx / ax, y = cy + yy / ay; const d = distToPolyline(x, y, P, ax, ay);
+        if (d < r * 1.5) inner.push([x, y]); else if (d < r * 2.3) ring.push([x, y]);
+      }
+    }
+    // вибірка: √яскравості і колір (логарифми відношень R/G, B/G — щоб не брати фон чи одяг для шкіри)
+    const smp = (x: number, y: number): [number, number, number] => {
+      const xi = Math.min(w - 1, Math.max(0, Math.round(x * w))), yi = Math.min(h - 1, Math.max(0, Math.round(y * h)));
+      const i = (yi * w + xi) * 4; const R = st.rgb[i] + 0.01, G = st.rgb[i + 1] + 0.01, B = st.rgb[i + 2] + 0.01;
+      return [Math.sqrt(Math.max(0, 0.23 * R + 0.69 * G + 0.08 * B)), Math.log(R / G), Math.log(B / G)];
+    };
+    const stats = (A: [number, number, number][]) => {
+      const n = Math.max(1, A.length); let l = 0, ca = 0, cb = 0; for (const v of A) { l += v[0]; ca += v[1]; cb += v[2]; }
+      l /= n; ca /= n; cb /= n; let lv = 0, cv = 0; for (const v of A) { lv += (v[0] - l) ** 2; cv += (v[1] - ca) ** 2 + (v[2] - cb) ** 2; }
+      return { l, ca, cb, lv: lv / n, cv: cv / n };
+    };
+    const T = ring.map(([x, y]) => smp(x, y)); const t = stats(T);
+    const tm = t.l, tv = t.lv;
+    const tol = 2 * Math.sqrt(tv) + 0.015, ctol = 2 * Math.sqrt(t.cv) + 0.04;
+    const minOff = P.length > 1 ? 2.15 * r : 2.1 * r; // мазок-джерело не торкається цілі
+    let best = Infinity; let bp = fallback;
+    const dists = [2.3, 3, 4, 5.5, 7.5, 10].map((k) => k * r).concat(P.length > 1 ? [bR * 1.2, bR * 1.6, bR * 2.2] : []);
+    for (const d of dists) for (let k = 0; k < 32; k++) {
+      const an = (k / 32) * Math.PI * 2; const ox = Math.cos(an) * d / ax, oy = Math.sin(an) * d / ay;
+      // у кадрі
+      let ok = true;
+      for (const [x, y] of D) { const sx = x + ox, sy = y + oy; if (sx < r * 1.9 / ax || sy < r * 1.9 / ay || sx > 1 - r * 1.9 / ax || sy > 1 - r * 1.9 / ay) { ok = false; break; } }
+      if (!ok) continue;
+      // не перекриває ціль
+      if (P.length > 1) { for (const [x, y] of D) if (distToPolyline(x + ox, y + oy, P, ax, ay) < minOff) { ok = false; break; } }
+      else if (Math.hypot(ox * ax, oy * ay) < minOff) ok = false;
+      if (!ok) continue;
+      if (exclude.some(([ex, ey]) => Math.hypot((ex - (P[0][0] + ox)) * ax, (ey - (P[0][1] + oy)) * ay) < r * 0.5)) continue;
+      const S = ring.map(([x, y]) => smp(x + ox, y + oy)); const sr = stats(S);
+      // структура оточення (без середнього)
+      let e = 0; for (let i = 0; i < S.length; i++) { const dd = (T[i][0] - tm) - (S[i][0] - sr.l); e += dd * dd; }
+      e /= Math.max(1, S.length);
+      const I = inner.map(([x, y]) => smp(x + ox, y + oy)); const si = stats(I);
+      // після узгодження середина джерела масштабується до тону цілі; опора — кільце й середина джерела разом
+      const ref = 0.5 * (sr.l + si.l), ra = 0.5 * (sr.ca + si.ca), rb = 0.5 * (sr.cb + si.cb);
+      const gk = tm / Math.max(0.02, ref); const pred = si.l * gk;
+      // поодинокі деталі всередині джерела (пасма волосся, краї, інші плями): за яскравістю й за кольором
+      let outl = 0;
+      for (const v of I) outl += Math.max(0, Math.abs(v[0] * gk - tm) - tol) ** 2 + 0.5 * Math.max(0, Math.hypot(v[1] - ra, v[2] - rb) - ctol) ** 2;
+      outl /= Math.max(1, I.length);
+      const cd = (a: number, b: number) => (a - t.ca) ** 2 + (b - t.cb) ** 2;
+      // сильне підсилення чи послаблення тону (джерело в тіні чи на світлі) робить заплатку крихкою — штраф за |ln множника|
+      const lg = Math.log(Math.max(0.02, tm) / Math.max(0.02, ref)) * 2;
+      e += 0.004 * lg * lg + 0.3 * (tm - sr.l) ** 2 + 3.0 * (pred - tm) ** 2 + 0.3 * (si.l - tm) ** 2 + 30.0 * outl + 2.0 * Math.max(0, si.lv - tv - 2e-4)
+        + 0.3 * (cd(sr.ca, sr.cb) + cd(si.ca, si.cb)) + 0.00004 * (d / r) ** 2;
+      if (e < best - 1e-9) { best = e; bp = [P[0][0] + ox, P[0][1] + oy]; }
+    }
+    return bp;
   }
 
   /** Тонове узгодження для відновлення: множник кольору як лінійна функція зсуву від центру плями
@@ -413,7 +627,7 @@ export class Renderer {
   private healGain(s: Recipe['heal'][number]): [Vec3, Vec3, Vec3] {
     const one: [Vec3, Vec3, Vec3] = [[1, 1, 1], [0, 0, 0], [0, 0, 0]];
     if (s.mode === 'clone') return one;
-    const k = `${s.x},${s.y},${s.sx},${s.sy},${s.r}`;
+    const k = `${s.x},${s.y},${s.sx},${s.sy},${s.r},${s.pts ? s.pts.join(',') : ''}`;
     const g = this.healGains.get(k);
     if (g) return g;
     const st = this.preHealStats;
@@ -448,34 +662,7 @@ export class Renderer {
 
   /** Автоматичний вибір джерела: місце поруч, де кільце навколо найкраще збігається з кільцем навколо цілі
    *  (структура яскравості + тон), джерело не перекриває ціль і лежить у кадрі. */
-  findHealSource(x: number, y: number, r: number, exclude: [number, number][] = []): [number, number] {
-    const st = this.preHealStats;
-    const { w, h } = st ?? { w: 1, h: 1 }; const mx = Math.max(w, h); const ax = w / mx, ay = h / mx;
-    const fallback: [number, number] = [Math.min(1 - r / ax, Math.max(r / ax, x + 2.5 * r / ax)), y];
-    if (!st) return fallback;
-    const rad = r * mx;
-    const lum = (px: number, py: number) => {
-      const xi = Math.min(w - 1, Math.max(0, Math.round(px))), yi = Math.min(h - 1, Math.max(0, Math.round(py)));
-      const i = (yi * w + xi) * 4; return Math.sqrt(Math.max(0, 0.23 * st.rgb[i] + 0.69 * st.rgb[i + 1] + 0.08 * st.rgb[i + 2]));
-    };
-    const N = 48; const rings = [1.1, 1.35, 1.7];
-    const ring = (cx: number, cy: number) => { const v: number[] = []; for (const f of rings) for (let i = 0; i < N; i++) { const an = (i / N) * Math.PI * 2; v.push(lum(cx + Math.cos(an) * rad * f, cy + Math.sin(an) * rad * f)); } return v; };
-    const T = ring(x * w, y * h); const tm = T.reduce((p, q) => p + q, 0) / T.length;
-    let best = Infinity; let bp = fallback;
-    for (const d of [2.3, 3, 4, 5.5, 7.5]) for (let k = 0; k < 32; k++) {
-      const an = (k / 32) * Math.PI * 2;
-      const cx = x * w + Math.cos(an) * rad * d, cy = y * h + Math.sin(an) * rad * d;
-      const m = rad * 1.8;
-      if (cx < m || cy < m || cx > w - m || cy > h - m) continue;
-      const qx = cx / w, qy = cy / h;
-      if (exclude.some(([ex, ey]) => Math.hypot((ex - qx) * ax, (ey - qy) * ay) < r * 0.5)) continue;
-      const S = ring(cx, cy); const sm = S.reduce((p, q) => p + q, 0) / S.length;
-      let e = 0; for (let i = 0; i < S.length; i++) { const dd = (T[i] - tm) - (S[i] - sm); e += dd * dd; }
-      e = e / S.length + 0.3 * (tm - sm) ** 2 + 0.00002 * d * d; // структура, тон, невелика перевага ближчим
-      if (e < best) { best = e; bp = [qx, qy]; }
-    }
-    return bp;
-  }
+  findHealSource(x: number, y: number, r: number, exclude: [number, number][] = []): [number, number] { return this.findStrokeSource([[x, y]], r, exclude); }
   preHealStats: { rgb: Float32Array; w: number; h: number } | null = null;
 
   private updateCurves(r: Recipe) {
@@ -744,10 +931,12 @@ export class Renderer {
       }
       return [a, b, c, d];
     };
+    const uni = (A: number[], B: number[]) => [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[2], B[2]), Math.max(A[3], B[3])];
     for (const s of r.heal) {
-      const t = sBox(s.x, s.y, s.r);
+      const P = strokePts(s); const ddx = s.sx - s.x, ddy = s.sy - s.y; const rr = s.r * (P.length > 1 ? 1.45 : 1);
+      const t = P.map(([x, y]) => sBox(x, y, rr)).reduce(uni);
       if (t[2] < minx || t[0] > maxx || t[3] < miny || t[1] > maxy) continue; // пляма не торкається плитки
-      const so = sBox(s.sx, s.sy, s.r);
+      const so = P.map(([x, y]) => sBox(x + ddx, y + ddy, rr)).reduce(uni);
       minx = Math.min(minx, so[0]); miny = Math.min(miny, so[1]); maxx = Math.max(maxx, so[2]); maxy = Math.max(maxy, so[3]);
     }
     const pad = 4 / Math.max(this.full.w, this.full.h);

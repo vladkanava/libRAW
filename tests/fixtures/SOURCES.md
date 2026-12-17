@@ -16,5 +16,6 @@
 | ramp.png | `scripts/gen_fixtures.py` | CC0 (згенеровано) |
 | jxl-preview.dng | `scripts/gen_jxl_dng.py` | CC0 (згенеровано) |
 | presets/* | `tests/unit/writefixtures.test.ts` | CC0 (згенеровано) |
+| blemish-portrait.jpg, blemish-sky.jpg | `scripts/gen_blemish.py`: штучні родимки, прищик, пляма на шкірі / пилинки й дріт поверх pd-portrait.jpg і pd-aircraft-sky.jpg | Суспільне надбання (NASA) + CC0 (вади згенеровано) |
 
 Зображення NASA використано лише як тестові дані; вони не означають схвалення з боку NASA.
