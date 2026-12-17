@@ -38,7 +38,7 @@ export class Editor {
   dragging = false; before = false; showClip = false; showHist = true;
   maskShow: number | null = null;
   private raf = 0; private histT = 0; private saveT = 0; private enterT = 0;
-  undoBtn!: HTMLButtonElement; redoBtn!: HTMLButtonElement;
+  undoBtn!: HTMLButtonElement; redoBtn!: HTMLButtonElement; qUndo!: HTMLButtonElement; qRedo!: HTMLButtonElement;
   overlayDraw: ((ctx: CanvasRenderingContext2D) => void) | null = null;
   stageHandler: { down?(e: PointerEvent, p: [number, number]): boolean; move?(e: PointerEvent, p: [number, number]): void; up?(e: PointerEvent, p: [number, number]): void; cancel?(): void } | null = null;
   onRecipeChange: (() => void) | null = null;
@@ -63,6 +63,11 @@ export class Editor {
     this.tabsEl = h('div', { class: 'tabs', role: 'tablist' });
     this.undoBtn = ib('undo2', 'Скасувати', () => this.undo());
     this.redoBtn = ib('redo2', 'Повторити', () => this.redo());
+    // крок назад/уперед — ще й унизу на фото, у зоні великого пальця (однією рукою); у «Кадрі» сховано (кутові ручки)
+    this.qUndo = ib('undo2', 'Крок назад', () => this.undo()); this.qRedo = ib('redo2', 'Крок уперед', () => this.redo());
+    const quick = h('div', { class: 'quick' }, this.qUndo, this.qRedo);
+    quick.addEventListener('pointerdown', (e) => e.stopPropagation()); // не починати жест сцени
+    this.stage.append(quick);
     const top = h('div', { class: 'top' },
       ib('back', 'До бібліотеки', () => this.close()),
       h('div', { class: 'sp' }),
@@ -160,7 +165,7 @@ export class Editor {
   selectTool(id: string) {
     const prev = PANELS.find((p) => p.id === this.tool);
     prev?.leave?.(this.ctx());
-    this.tool = id;
+    this.tool = id; this.stage.dataset.tool = id;
     this.overlayDraw = null; this.stageHandler = null; this.maskShow = null; this.previewXform = null; this.afterInput = null; this.onRecipeChange = null; this.onHistogram = null;
     for (const b of this.tabsEl.querySelectorAll('.tab')) b.classList.toggle('on', (b as HTMLElement).dataset.tool === id);
     this.refreshPanel(); this.revealTab(true);
@@ -218,7 +223,7 @@ export class Editor {
   undo() { if (this.hi > 0) { const l = this.history[this.hi].label; this.hi--; this.recipe = cloneRecipe(this.history[this.hi].r); this.afterJump(); toast('Скасовано: ' + l, false, 1400); } }
   redo() { if (this.hi < this.history.length - 1) { this.hi++; this.recipe = cloneRecipe(this.history[this.hi].r); this.afterJump(); toast('Повторено: ' + this.history[this.hi].label, false, 1400); } }
   private afterJump() { if (this.ren) void ensureLut(this.ren, this.recipe).then((c) => c && this.requestRender()); this.updateUndo(); this.refreshPanel(); this.requestRender(); this.scheduleSave(); this.onRecipeChange?.(); }
-  updateUndo() { this.undoBtn.disabled = this.hi <= 0; this.redoBtn.disabled = this.hi >= this.history.length - 1; }
+  updateUndo() { this.undoBtn.disabled = this.qUndo.disabled = this.hi <= 0; this.redoBtn.disabled = this.qRedo.disabled = this.hi >= this.history.length - 1; }
   openHistory() {
     sheet('Історія', (b, close) => {
       this.history.map((x, i) => ({ x, i })).reverse().forEach(({ x, i }) => {

@@ -158,3 +158,10 @@ select { min-height: 44px; }
 .pcell .nm { display: block; width: 100%; min-height: 44px; margin-top: -6px; line-height: 1.2; padding: 0 2px; }
 /* iOS Safari наближає сторінку при фокусі на полі зі шрифтом < 16 px і лишає її наближеною — поля 16 px */
 input, select, textarea, .sl input.num { font-size: 16px; }
+/* Крок назад/уперед унизу на фото — у зоні великого пальця */
+.quick { position: absolute; left: calc(var(--sl) + 10px); bottom: 10px; display: flex; gap: 8px; z-index: 3; }
+.quick .ib { background: var(--glass); border-radius: 22px; box-shadow: var(--glass-hi), var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.quick .ib[disabled] { opacity: 0; }
+.stage[data-tool="crop"] .quick { display: none; }
+html.solid .quick .ib { -webkit-backdrop-filter: none; backdrop-filter: none; background: #2c2c2e; }
+@media (prefers-reduced-transparency: reduce) { .quick .ib { -webkit-backdrop-filter: none; backdrop-filter: none; background: #2c2c2e; } }

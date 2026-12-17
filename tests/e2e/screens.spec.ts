@@ -136,6 +136,21 @@ test('свайп між фото в редакторі, швидке копію�
   await expect(page.locator('.toast')).toHaveText('Скасовано: Експозиція');
   await page.getByLabel('Повторити').click();
   await expect(page.locator('.toast')).toHaveText('Повторено: Експозиція');
+  // те саме кнопками внизу на фото (зона великого пальця): нижче середини екрана, ≥ 44 pt, жест сцени не починається
+  const qb = (await page.getByLabel('Крок назад').boundingBox())!;
+  expect(qb.y).toBeGreaterThan(956 / 2); expect(qb.width).toBeGreaterThanOrEqual(44);
+  const idq = await page.evaluate(() => (window as any).app.editor.photo.id);
+  await page.getByLabel('Крок назад').click();
+  await expect(page.locator('.toast')).toHaveText('Скасовано: Експозиція');
+  expect(await page.evaluate(() => (window as any).app.editor.recipe.exposure)).toBe(0);
+  await page.getByLabel('Крок уперед').click();
+  expect(await page.evaluate(() => (window as any).app.editor.recipe.exposure)).toBe(0.7);
+  expect(await page.evaluate(() => [(window as any).app.editor.photo.id, (window as any).app.editor.before])).toEqual([idq, false]);
+  // у «Кадрі» сховано (кутові ручки рамки)
+  await page.locator('.tab[data-tool="crop"]').click();
+  await expect(page.getByLabel('Крок назад')).toBeHidden();
+  await page.locator('.tab[data-tool="light"]').click();
+  await expect(page.getByLabel('Крок назад')).toBeVisible();
   // швидке копіювання з першої вкладки
   await page.locator('.tab[data-tool="presets"]').click();
   await expect(page.getByTestId('quick-copy')).toBeVisible();
