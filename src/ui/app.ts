@@ -351,14 +351,17 @@ export class App implements EditorHost {
     // елемент має розмір цілі; початок — масштаб і зсув до клітинки сітки
     Object.assign(fly.style, { left: tx + 'px', top: ty + 'px', width: tw + 'px', height: th + 'px', objectFit: 'contain' });
     document.body.append(fly);
-    const sx = from.width / tw, sy = from.height / th;
+    // рівномірний масштаб (без сплющення): кадр уписаний у клітинку, по центру
+    const s0 = Math.min(from.width / tw, from.height / th);
+    const ox = from.left + (from.width - tw * s0) / 2 - tx, oy = from.top + (from.height - th * s0) / 2 - ty;
+    fly.style.transformOrigin = '0 0';
     const anim = fly.animate([
-      { transform: `translate(${from.left - tx}px, ${from.top - ty}px) scale(${sx}, ${sy})`, opacity: 1 },
+      { transform: `translate(${ox}px, ${oy}px) scale(${s0})`, opacity: 1 },
       { transform: 'none', opacity: 1 },
     ], { duration: 480, easing: 'cubic-bezier(.2,.9,.25,1.05)', fill: 'forwards' });
     const ed = this.editor; const t0 = performance.now();
     const done = () => { const f = fly.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }); f.onfinish = () => fly.remove(); };
-    const wait = () => { if ((ed.ready && ed.ren?.lastPreview) || performance.now() - t0 > 4000) done(); else requestAnimationFrame(wait); };
+    const wait = () => { if ((ed.ready && ed.ren?.lastPreview) || !location.hash.startsWith('#edit') || performance.now() - t0 > 4000) done(); else requestAnimationFrame(wait); };
     anim.onfinish = () => wait();
   }
 

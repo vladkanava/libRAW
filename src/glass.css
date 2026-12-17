@@ -4,7 +4,7 @@
 :root {
   --tint: #0a84ff;            /* акцент — лише на керуванні */
   --glass: rgba(46, 46, 50, .55);
-  --glass-strong: rgba(34, 34, 38, .74);
+  --glass-strong: rgba(34, 34, 38, .86);
   --glass-blur: blur(22px) saturate(180%);
   --glass-edge: rgba(255, 255, 255, .14);
   --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .20), inset 0 0 0 .5px rgba(255, 255, 255, .10);
@@ -51,6 +51,8 @@
 
 /* Редактор: панель — скляний аркуш із великими радіусами, вкладки — плаваюча капсула внизу */
 .dock { background: transparent; position: relative; }
+/* вміст панелі плавно згасає перед капсулою вкладок — текст не наїжджає на підписи вкладок */
+.panel { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--sb) - 84px), transparent calc(100% - var(--sb) - 62px)); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--sb) - 84px), transparent calc(100% - var(--sb) - 62px)); }
 .panel { background: rgba(28, 28, 31, .92); border-radius: 28px 28px 0 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10); padding-bottom: calc(var(--sb) + 86px); height: calc(min(38vh, 330px) + var(--sb) + 76px); }
 .tabs {
   position: absolute; left: calc(var(--sl) + 10px); right: calc(var(--sr) + 10px); bottom: calc(var(--sb) + 8px);
@@ -143,3 +145,11 @@ html.solid .panel { background: #1c1c1e; }
 .sl .hd .val { min-height: 44px; min-width: 56px; margin: -6px 0; }
 select { min-height: 44px; }
 .chips select { height: 44px !important; }
+
+/* Альбомна: панель займає висоту правої колонки, капсула вкладок — унизу колонки */
+@media (orientation: landscape) and (max-height: 600px) {
+  .dock { min-height: 0; overflow: hidden; }
+  .panel { height: auto; flex: 1; min-height: 0; }
+}
+/* назва пресета під мініатюрою — теж ціль дотику 44 pt (Safari не розтягує кнопку сам) */
+.pcell .nm { display: block; width: 100%; min-height: 44px; margin-top: -6px; line-height: 1.2; padding: 0 2px; }

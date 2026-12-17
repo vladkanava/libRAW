@@ -75,7 +75,7 @@ export class Editor {
     this.buildTabs();
     this.bindStage();
     onAIReady(() => { if (this.ready) { this.requestRender(); if (this.tool === 'masks' || this.tool === 'effects') this.refreshPanel(); } });
-    new ResizeObserver(() => this.resize()).observe(this.stage);
+    new ResizeObserver(() => { this.resize(); this.revealTab(false); }).observe(this.stage);
   }
 
   async open(photo: Photo) {
@@ -163,11 +163,18 @@ export class Editor {
     this.tool = id;
     this.overlayDraw = null; this.stageHandler = null; this.maskShow = null; this.previewXform = null; this.afterInput = null; this.onRecipeChange = null; this.onHistogram = null;
     for (const b of this.tabsEl.querySelectorAll('.tab')) b.classList.toggle('on', (b as HTMLElement).dataset.tool === id);
-    this.refreshPanel();
+    this.refreshPanel(); this.revealTab(true);
     // вміст нової вкладки з'являється з легким пружинним зсувом (лише transform/opacity)
     this.panelEl.classList.remove('enter'); void this.panelEl.offsetWidth; this.panelEl.classList.add('enter');
     clearTimeout(this.enterT); this.enterT = window.setTimeout(() => this.panelEl.classList.remove('enter'), 500);
     this.requestRender();
+  }
+  /** Вибрана вкладка завжди видна в капсулі (після повороту, переходу з меню тощо). */
+  revealTab(smooth: boolean) {
+    const t = this.tabsEl, b = t.querySelector<HTMLElement>('.tab.on'); if (!b || !t.clientWidth) return;
+    const l = b.offsetLeft, r = l + b.offsetWidth, behavior: ScrollBehavior = smooth ? 'smooth' : 'auto';
+    if (l < t.scrollLeft) t.scrollTo({ left: l - 8, behavior });
+    else if (r > t.scrollLeft + t.clientWidth) t.scrollTo({ left: r - t.clientWidth + 8, behavior });
   }
   refreshPanel() {
     const p = PANELS.find((x) => x.id === this.tool) ?? PANELS[0];
@@ -310,7 +317,7 @@ export class Editor {
   private bindStage() {
     const pts = new Map<number, { x: number; y: number }>();
     let start: { d: number; zoom: number; panX: number; panY: number; cx: number; cy: number } | null = null;
-    let lpT = 0; let moved = false; let downAt = { x: 0, y: 0 }; let lastTap = 0; let handled = false; let swiping = false;
+    let lpT = 0; let moved = false; let downAt = { x: 0, y: 0 }; let lastTap = 0; let handled = false; let swiping = false; let switching = false;
     const dpr = () => Math.min(3, window.devicePixelRatio || 1);
     const pos = (e: PointerEvent): [number, number] => { const r = this.stage.getBoundingClientRect(); return [(e.clientX - r.left) * dpr(), (e.clientY - r.top) * dpr()]; };
     this.stage.addEventListener('pointerdown', (e) => {
@@ -325,6 +332,8 @@ export class Editor {
         }
       } else if (pts.size === 2) {
         clearTimeout(lpT);
+        // свайп, перерваний другим пальцем, — фото повертається на місце
+        if (swiping) { swiping = false; this.slideStage(0, true); }
         // другий палець — масштабування: незавершена дія інструмента скасовується, а не застосовується
         if (handled) { const h0 = this.stageHandler; if (h0?.cancel) h0.cancel(); else h0?.up?.(e, pos(e)); handled = false; }
         const [a, b] = [...pts.values()];
@@ -376,9 +385,9 @@ export class Editor {
         swiping = false; const dx = e.clientX - downAt.x;
         const [prev, next] = this.host.neighbors?.(this.photo.id) ?? [null, null];
         const target = dx < -80 ? next : dx > 80 ? prev : null;
-        if (target && this.host.switchTo && e.type === 'pointerup') {
-          this.slideStage(Math.sign(dx) * this.stage.clientWidth, true);
-          window.setTimeout(() => { this.flushSave(); this.host.switchTo!(target); this.slideIn(-Math.sign(dx)); }, 200);
+        if (target && this.host.switchTo && e.type === 'pointerup' && !switching) {
+          switching = true; this.slideStage(Math.sign(dx) * this.stage.clientWidth, true);
+          window.setTimeout(() => { switching = false; this.flushSave(); this.host.switchTo!(target); this.slideIn(-Math.sign(dx)); }, 200);
         } else this.slideStage(0, true);
         return;
       }

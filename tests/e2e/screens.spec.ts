@@ -50,6 +50,7 @@ for (const mode of ['glass', 'solid'] as const) {
     await page.locator('.sheetbg').click({ position: { x: 20, y: 20 } });
     await page.locator('.cell').first().click();
     await expect(page.locator('.msg')).toBeHidden({ timeout: 60000 });
+    await page.locator('.tab[data-tool="presets"]').click();
     await shot(page, `${mode}-06-editor-presets`);
     for (const [tool, n] of [['light', '07'], ['color', '08'], ['heal', '09'], ['masks', '10'], ['crop', '11']] as const) {
       await page.locator(`.tab[data-tool="${tool}"]`).click();
