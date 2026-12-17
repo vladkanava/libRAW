@@ -112,7 +112,7 @@ test('пресет: А → зберегти → перезапуск → Б ін
   fs.writeFileSync('tests/out/exported.proyavka.json', shared.text);
   await page.locator('.pcell[data-preset="Мій тест"] .nm').click();
   await page.getByText('Видалити', { exact: true }).click();
-  await page.locator('.sheet .txtbtn.primary', { hasText: 'Видалити' }).click();
+  await page.locator('.sheetbg:not(.closing) .sheet .txtbtn.primary', { hasText: 'Видалити' }).click();
   await expect(page.locator('.pcell[data-preset="Мій тест"]')).toHaveCount(0);
   await page.getByLabel('До бібліотеки').click();
   await page.locator('.ib[aria-label="Меню"]').click();
@@ -152,7 +152,7 @@ test('пакетне застосування пресета до кількох
   await page.locator('.cell[aria-label="backlit.jpg"]').click();
   await page.getByTestId('batch-actions').click();
   await page.getByText('Застосувати пресет…').click();
-  await page.locator('.sheet .li', { hasText: 'Ч/б класичний' }).click();
+  await page.locator('.sheetbg:not(.closing) .sheet .li', { hasText: 'Ч/б класичний' }).click();
   await expect(page.getByText(/пресет «Ч\/б класичний»: 2 фото/)).toBeVisible({ timeout: 60000 });
   const bw = await page.evaluate(() => (window as any).app.photos.filter((p: any) => ['night.jpg', 'backlit.jpg'].includes(p.name)).map((p: any) => p.recipe.bw));
   expect(bw).toEqual([true, true]);
@@ -176,9 +176,9 @@ test('керування пресетами: папки, перейменува�
   await save('Холодний', 'Зима', -0.3);
   const manage = async (name: string, action: string) => {
     await page.locator(`.pcell[data-preset="${name}"] .nm`).click();
-    await page.locator('.sheet .li', { hasText: action }).click();
+    await page.locator('.sheetbg:not(.closing) .sheet .li', { hasText: action }).click();
   };
-  const prompt = async (v: string) => { const inp = page.locator('.sheet input'); await inp.fill(v); await page.locator('.sheet').getByRole('button', { name: 'Готово' }).click(); };
+  const prompt = async (v: string) => { const inp = page.locator('.sheetbg:not(.closing) .sheet input'); await inp.fill(v); await page.locator('.sheetbg:not(.closing) .sheet').getByRole('button', { name: 'Готово' }).click(); };
   // папки як фільтри
   await page.locator('.chips .chip', { hasText: 'Літо' }).click();
   await expect(page.locator('.pcell[data-preset="Теплий"]')).toBeVisible();
@@ -224,6 +224,6 @@ test('керування пресетами: папки, перейменува�
   expect(st).toEqual(expect.arrayContaining([{ name: 'Теплий вечір', folder: 'Літо', fav: true, exp: 0.3 }, { name: 'Холодний', folder: 'Літо', fav: false, exp: 1.1 }]));
   // видалення з підтвердженням
   await manage('Холодний', 'Видалити');
-  await page.locator('.sheet').getByRole('button', { name: 'Видалити' }).click();
+  await page.locator('.sheetbg:not(.closing) .sheet').getByRole('button', { name: 'Видалити' }).click();
   await expect(page.locator('.pcell[data-preset="Холодний"]')).toHaveCount(0);
 });

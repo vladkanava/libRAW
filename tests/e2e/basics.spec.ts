@@ -269,7 +269,7 @@ test('48 Мп: перегляд і експорт повного розміру 
   await page.getByLabel('Експорт').click();
   const t0 = Date.now();
   await page.getByText('Підготувати файл').click();
-  const poll = setInterval(async () => { try { lg('прогрес: ' + (await page.locator('.sheet').last().innerText()).replace(/\s+/g, ' ').slice(0, 80)); } catch { /* */ } }, 15000);
+  const poll = setInterval(async () => { try { lg('прогрес: ' + (await page.locator('.sheetbg:not(.closing) .sheet').last().innerText()).replace(/\s+/g, ' ').slice(0, 80)); } catch { /* */ } }, 15000);
   await expect(page.getByTestId('save-photos')).toBeVisible({ timeout: 560000 }).finally(() => clearInterval(poll));
   console.log('експорт 48 Мп у тестовому Chromium (SwiftShader):', ((Date.now() - t0) / 1000).toFixed(0), 'с');
   await page.getByTestId('save-photos').click();

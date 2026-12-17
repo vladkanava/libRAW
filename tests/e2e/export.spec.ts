@@ -6,7 +6,7 @@ const FIX = path.resolve('tests/fixtures');
 async function exportWith(page: Page, opts: { format: string; sharpen?: string; wm?: string; pos?: string }) {
   await page.evaluate(() => { (window as any).__file = null; });
   await page.getByLabel('Експорт').click();
-  const sh = page.locator('.sheet').last();
+  const sh = page.locator('.sheetbg:not(.closing) .sheet').last();
   const pick = async (row: string, btn: string) => { await sh.locator('.row', { hasText: row }).first().locator('button', { hasText: btn }).first().click(); };
   await pick('Формат', opts.format);
   await pick('Розмір', '1080');

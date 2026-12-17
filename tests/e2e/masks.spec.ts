@@ -86,8 +86,8 @@ test('маски: радіальна, лінійна, пензель і гумк
   expect((await rec(page)).masks.length).toBe(2);
   await page.getByLabel('Дії з маскою').click();
   await page.getByRole('button', { name: 'Перейменувати' }).click();
-  await page.locator('.sheet input').fill('Небо тепліше');
-  await page.locator('.sheet input').press('Enter');
+  await page.locator('.sheetbg:not(.closing) .sheet input').fill('Небо тепліше');
+  await page.locator('.sheetbg:not(.closing) .sheet input').press('Enter');
   await page.waitForTimeout(200);
   r = await rec(page);
   console.log('назви масок', r.masks.map((m: any) => m.name));

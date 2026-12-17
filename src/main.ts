@@ -1,4 +1,6 @@
 import './styles.css';
+import './glass.css';
+if (localStorage.getItem('proyavka.solid') === '1') document.documentElement.classList.add('solid');
 import { App } from './ui/app';
 import { Renderer } from './gl/renderer';
 import * as R from './core/recipe';
@@ -19,6 +21,9 @@ function fatal(msg: string) {
     console.error(e);
     fatal(String((e as Error | null)?.message || e));
   }
+  // заставка зникає плавно, коли бібліотека готова
+  const sp = document.getElementById('splash');
+  if (sp) { sp.classList.add('out'); setTimeout(() => sp.remove(), 400); }
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
     const { registerSW } = await import('virtual:pwa-register');
     registerSW({ immediate: true });

@@ -20,6 +20,8 @@ export interface EditorHost {
   editorMenu(ed: Editor): void;
   batchApplyPreset?(p: import('../core/presets').Preset): void;
   neighbors?(id: string): [Photo | null, Photo | null];
+  /** Відкрити інше фото з редактора (свайп), без нового запису в історії навігації. */
+  switchTo?(p: Photo): void;
 }
 
 interface Hist { label: string; r: Recipe }
@@ -35,7 +37,7 @@ export class Editor {
   tool = 'light';
   dragging = false; before = false; showClip = false; showHist = true;
   maskShow: number | null = null;
-  private raf = 0; private histT = 0; private saveT = 0;
+  private raf = 0; private histT = 0; private saveT = 0; private enterT = 0;
   undoBtn!: HTMLButtonElement; redoBtn!: HTMLButtonElement;
   overlayDraw: ((ctx: CanvasRenderingContext2D) => void) | null = null;
   stageHandler: { down?(e: PointerEvent, p: [number, number]): boolean; move?(e: PointerEvent, p: [number, number]): void; up?(e: PointerEvent, p: [number, number]): void; cancel?(): void } | null = null;
@@ -162,6 +164,9 @@ export class Editor {
     this.overlayDraw = null; this.stageHandler = null; this.maskShow = null; this.previewXform = null; this.afterInput = null; this.onRecipeChange = null; this.onHistogram = null;
     for (const b of this.tabsEl.querySelectorAll('.tab')) b.classList.toggle('on', (b as HTMLElement).dataset.tool === id);
     this.refreshPanel();
+    // вміст нової вкладки з'являється з легким пружинним зсувом (лише transform/opacity)
+    this.panelEl.classList.remove('enter'); void this.panelEl.offsetWidth; this.panelEl.classList.add('enter');
+    clearTimeout(this.enterT); this.enterT = window.setTimeout(() => this.panelEl.classList.remove('enter'), 500);
     this.requestRender();
   }
   refreshPanel() {
@@ -202,8 +207,9 @@ export class Editor {
     this.scheduleSave();
   }
   setRecipe(r: Recipe, label: string) { this.recipe = normalizeRecipe(r); this.commit(label); this.refreshPanel(); }
-  undo() { if (this.hi > 0) { this.hi--; this.recipe = cloneRecipe(this.history[this.hi].r); this.afterJump(); } }
-  redo() { if (this.hi < this.history.length - 1) { this.hi++; this.recipe = cloneRecipe(this.history[this.hi].r); this.afterJump(); } }
+  // історія видима: після скасування/повтору коротко показуємо, яку саме дію
+  undo() { if (this.hi > 0) { const l = this.history[this.hi].label; this.hi--; this.recipe = cloneRecipe(this.history[this.hi].r); this.afterJump(); toast('Скасовано: ' + l, false, 1400); } }
+  redo() { if (this.hi < this.history.length - 1) { this.hi++; this.recipe = cloneRecipe(this.history[this.hi].r); this.afterJump(); toast('Повторено: ' + this.history[this.hi].label, false, 1400); } }
   private afterJump() { if (this.ren) void ensureLut(this.ren, this.recipe).then((c) => c && this.requestRender()); this.updateUndo(); this.refreshPanel(); this.requestRender(); this.scheduleSave(); this.onRecipeChange?.(); }
   updateUndo() { this.undoBtn.disabled = this.hi <= 0; this.redoBtn.disabled = this.hi >= this.history.length - 1; }
   openHistory() {
@@ -304,14 +310,14 @@ export class Editor {
   private bindStage() {
     const pts = new Map<number, { x: number; y: number }>();
     let start: { d: number; zoom: number; panX: number; panY: number; cx: number; cy: number } | null = null;
-    let lpT = 0; let moved = false; let downAt = { x: 0, y: 0 }; let lastTap = 0; let handled = false;
+    let lpT = 0; let moved = false; let downAt = { x: 0, y: 0 }; let lastTap = 0; let handled = false; let swiping = false;
     const dpr = () => Math.min(3, window.devicePixelRatio || 1);
     const pos = (e: PointerEvent): [number, number] => { const r = this.stage.getBoundingClientRect(); return [(e.clientX - r.left) * dpr(), (e.clientY - r.top) * dpr()]; };
     this.stage.addEventListener('pointerdown', (e) => {
       this.stage.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 1) {
-        moved = false; downAt = { x: e.clientX, y: e.clientY };
+        moved = false; swiping = false; downAt = { x: e.clientX, y: e.clientY };
         handled = !!this.stageHandler?.down?.(e, pos(e));
         if (!handled) {
           clearTimeout(lpT);
@@ -346,6 +352,12 @@ export class Editor {
         this.requestRender();
       } else if (pts.size === 1) {
         if (handled) { this.stageHandler?.move?.(e, pos(e)); return; }
+        // свайп між фото (без наближення): фото їде за пальцем
+        const sx = e.clientX - downAt.x, sy = e.clientY - downAt.y;
+        if (this.view.zoom <= 1.01 && !this.before && (swiping || (Math.abs(sx) > 14 && Math.abs(sx) > Math.abs(sy) * 1.5)) && this.host.neighbors) {
+          if (!swiping) { swiping = true; clearTimeout(lpT); }
+          this.slideStage(sx, false); return;
+        }
         if (this.view.zoom > 1 && moved) {
           clearTimeout(lpT);
           this.view.panX += dx * dpr(); this.view.panY += dy * dpr(); this.clampPan();
@@ -360,6 +372,16 @@ export class Editor {
       if (handled && pts.size === 0) { this.stageHandler?.up?.(e, pos(e)); handled = false; }
       if (pts.size < 2) start = null;
       if (this.before) this.showBefore(false);
+      if (swiping && pts.size === 0) {
+        swiping = false; const dx = e.clientX - downAt.x;
+        const [prev, next] = this.host.neighbors?.(this.photo.id) ?? [null, null];
+        const target = dx < -80 ? next : dx > 80 ? prev : null;
+        if (target && this.host.switchTo && e.type === 'pointerup') {
+          this.slideStage(Math.sign(dx) * this.stage.clientWidth, true);
+          window.setTimeout(() => { this.flushSave(); this.host.switchTo!(target); this.slideIn(-Math.sign(dx)); }, 200);
+        } else this.slideStage(0, true);
+        return;
+      }
       if (pts.size === 0) {
         if (!moved && !handled && e.type === 'pointerup') {
           const now = e.timeStamp;
@@ -373,6 +395,20 @@ export class Editor {
       }
     };
     this.stage.addEventListener('pointerup', up); this.stage.addEventListener('pointercancel', up);
+  }
+  /** Зсув фото під час свайпу (transform на композиторі; WebGL не перемальовується). */
+  slideStage(dx: number, animate: boolean) {
+    for (const c of [this.canvas, this.overlay]) {
+      c.classList.toggle('swipe', animate);
+      c.style.transform = dx ? `translateX(${dx}px)` : '';
+      c.style.opacity = animate && Math.abs(dx) >= this.stage.clientWidth ? '0' : '';
+    }
+  }
+  /** Нове фото після свайпу в'їжджає з протилежного боку. */
+  private slideIn(dir: number) {
+    for (const c of [this.canvas, this.overlay]) { c.classList.remove('swipe'); c.style.transform = `translateX(${dir * 40}px)`; c.style.opacity = '0'; }
+    void this.canvas.offsetWidth;
+    requestAnimationFrame(() => { for (const c of [this.canvas, this.overlay]) { c.classList.add('swipe'); c.style.transform = ''; c.style.opacity = ''; } });
   }
   /** Показати фото до правок (довге натискання), з позначкою «До». */
   showBefore(on: boolean) {

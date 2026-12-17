@@ -51,7 +51,7 @@ export async function backupCatalog(_app: AppLike) {
     const bar = h('div', { class: 'progress' }, h('div'));
     const st = h('div', { class: 'report' }, 'Готуємо файл…');
     b.append(h('p', { class: 'report' }, 'Один файл з усіма фото, правками, альбомами й пресетами. Збережіть його у «Файли» або на комп’ютер.'), bar, st);
-    void buildBackup((f) => { (bar.firstChild as HTMLElement).style.width = f * 100 + '%'; }).then((file) => {
+    void buildBackup((f) => { bar.style.setProperty('--p', String(f)); }).then((file) => {
       st.textContent = `Готово: ${fmtBytes(file.size)}`;
       b.append(h('div', { class: 'acts' }, h('button', { class: 'txtbtn', onclick: close }, 'Закрити'),
         h('button', { class: 'txtbtn primary', 'data-testid': 'share-backup', onclick: async () => { const r = await shareFile(file); if (r !== 'cancelled') close(); } }, 'Зберегти файл')));

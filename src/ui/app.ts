@@ -1,5 +1,5 @@
 // Бібліотека, вибір кількох фото, пакетні дії, навігація.
-import { h, ib, toast, sheet, pickFiles, confirmSheet, promptSheet, shareFile, fmtBytes } from './dom';
+import { h, ib, toast, progressToast, sheet, pickFiles, confirmSheet, promptSheet, shareFile, fmtBytes } from './dom';
 import { Editor, type EditorHost } from './editor';
 import { db, persistStorage, storageEstimate, type Photo, type Album } from '../store/db';
 import { defaultRecipe, uid, normalizeRecipe, applyPartial, cloneRecipe } from '../core/recipe';
@@ -146,7 +146,7 @@ export class App implements EditorHost {
     let ok = 0; const errs: string[] = []; const previews: string[] = [];
     for (const f of files) {
       try {
-        toast(`Імпорт ${ok + 1} з ${files.length}…`, false, 60000);
+        progressToast(`Імпорт ${ok + errs.length + 1} з ${files.length}…`, (ok + errs.length) / files.length);
         const id = uid();
         const d = await decodeProxy(f, f.name, 512);
         if (d.previewOnly) previews.push(f.name);
@@ -283,7 +283,7 @@ export class App implements EditorHost {
           status.textContent = `Фото ${i + 1} з ${list.length}: ${p.name}`;
           try {
             const blob = await this.getBlob(p.id); if (!blob) throw new Error('немає оригіналу');
-            files.push(await exportPhoto(p, blob, o, (f) => { (bar.firstChild as HTMLElement).style.width = ((i + f) / list.length) * 100 + '%'; }));
+            files.push(await exportPhoto(p, blob, o, (f) => { bar.style.setProperty('--p', String((i + f) / list.length)); }));
           } catch (e) { errs.push(`${p.name}: ${(e as Error | null)?.message}`); }
         }
         const total = files.reduce((a, f) => a + f.size, 0);
@@ -310,6 +310,10 @@ export class App implements EditorHost {
         li('Експортувати всі пресети', () => void exportPresetsUI()),
         li('Резервна копія каталогу', () => void backupCatalog(this)),
         li('Відновити з резервної копії', () => void restoreCatalog(this)),
+        li(document.documentElement.classList.contains('solid') ? 'Прозорі панелі («скло»)' : 'Менше прозорості (суцільні панелі)', () => {
+          const on = document.documentElement.classList.toggle('solid'); localStorage.setItem('proyavka.solid', on ? '1' : '0');
+          toast(on ? 'Панелі суцільні' : 'Панелі прозорі');
+        }),
         li('Сховище', async () => { const e = await storageEstimate(); const pers = await navigator.storage?.persisted?.(); toast(e ? `Використано ${fmtBytes(e.usage)} з ${fmtBytes(e.quota)}. ${pers ? 'Сховище захищене від очищення.' : 'Сховище може бути очищене системою — зробіть резервну копію.'}` : 'Немає даних', false, 6000); }),
         li('Очистити бібліотеку', async () => { if (await confirmSheet('Видалити всі фото?', 'Буде видалено всі фото з каталогу цього застосунку (оригінали у Фото iPhone не зачіпаються). Пресети залишаться.', 'Видалити', true)) { await db.clear('photos'); await db.clear('files'); await db.clear('thumbs'); this.photos = []; this.renderGrid(); } }, 'danger'),
       );
@@ -331,7 +335,32 @@ export class App implements EditorHost {
     });
   }
 
-  openPhoto(p: Photo) { history.pushState(null, '', '#edit/' + p.id); this.showEditor(p); }
+  openPhoto(p: Photo) {
+    const img = this.libEl?.querySelector<HTMLImageElement>(`.cell[data-id="${CSS.escape(p.id)}"] img`);
+    const from = img?.complete && img.naturalWidth ? img.getBoundingClientRect() : null;
+    history.pushState(null, '', '#edit/' + p.id); this.showEditor(p);
+    if (from && img) this.flyIn(img, from);
+  }
+  /** Перехід із сітки: мініатюра «злітає» на місце фото в редакторі (лише transform/opacity), потім тане. */
+  private flyIn(img: HTMLImageElement, from: DOMRect) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !this.editor) return;
+    const st = this.editor.stage.getBoundingClientRect(); if (!st.width) return;
+    const a = img.naturalWidth / img.naturalHeight; const k = Math.min(st.width / a, st.height);
+    const tw = k * a, th = k; const tx = st.left + (st.width - tw) / 2, ty = st.top + (st.height - th) / 2;
+    const fly = h('img', { class: 'fly', src: img.src, alt: '' }) as HTMLImageElement;
+    // елемент має розмір цілі; початок — масштаб і зсув до клітинки сітки
+    Object.assign(fly.style, { left: tx + 'px', top: ty + 'px', width: tw + 'px', height: th + 'px', objectFit: 'contain' });
+    document.body.append(fly);
+    const sx = from.width / tw, sy = from.height / th;
+    const anim = fly.animate([
+      { transform: `translate(${from.left - tx}px, ${from.top - ty}px) scale(${sx}, ${sy})`, opacity: 1 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: 480, easing: 'cubic-bezier(.2,.9,.25,1.05)', fill: 'forwards' });
+    const ed = this.editor; const t0 = performance.now();
+    const done = () => { const f = fly.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' }); f.onfinish = () => fly.remove(); };
+    const wait = () => { if ((ed.ready && ed.ren?.lastPreview) || performance.now() - t0 > 4000) done(); else requestAnimationFrame(wait); };
+    anim.onfinish = () => wait();
+  }
 
   showEditor(p: Photo) {
     this.root.innerHTML = '';
@@ -345,6 +374,7 @@ export class App implements EditorHost {
   async savePhoto(p: Photo) { await db.put('photos', p.id, JSON.parse(JSON.stringify(p))); }
   async updateThumb(p: Photo, px: Uint8Array, w: number, hh: number) { await this.saveThumbFromP3(p.id, px, w, hh, false); }
   back() { if (location.hash) history.pushState(null, '', location.pathname); this.showLibrary(); }
+  switchTo(p: Photo) { history.replaceState(null, '', '#edit/' + p.id); if (this.editor) void this.editor.open(p); }
   neighbors(id: string): [Photo | null, Photo | null] {
     const l = this.visiblePhotos(); const i = l.findIndex((p) => p.id === id);
     return [i > 0 ? l[i - 1] : null, i >= 0 && i < l.length - 1 ? l[i + 1] : null];

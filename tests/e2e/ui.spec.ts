@@ -147,7 +147,8 @@ test('safe area (виріз і індикатор) у портреті й аль
   await openPhoto(page, 'landscape.jpg');
   const pad = () => page.evaluate(() => ({
     top: parseFloat(getComputedStyle(document.querySelector('.top')!).paddingTop),
-    tabsBottom: parseFloat(getComputedStyle(document.querySelector('.tabs')!).paddingBottom),
+    // вкладки — плаваюча капсула: відступ від низу екрана (над індикатором «додому»)
+    tabsBottom: innerHeight - document.querySelector('.tabs')!.getBoundingClientRect().bottom,
     tabsLeft: parseFloat(getComputedStyle(document.querySelector('.tabs')!).paddingLeft),
   }));
   const p = await pad();

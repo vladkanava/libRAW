@@ -10,7 +10,7 @@ async function setNum(page: Page, label: string, v: string) {
   await sl.locator('.val').click(); await sl.locator('input').fill(v); await sl.locator('input').press('Enter');
 }
 async function prompt(page: Page, v: string) {
-  const inp = page.locator('.sheet input').last(); await inp.fill(v); await inp.press('Enter');
+  const inp = page.locator('.sheetbg:not(.closing) .sheet input').last(); await inp.fill(v); await inp.press('Enter');
 }
 async function openCell(page: Page, n: string) {
   await page.locator(`.cell[aria-label="${n}"]`).click();
@@ -23,7 +23,7 @@ async function selectCells(page: Page, ns: string[]) {
 }
 async function batch(page: Page, action: string) {
   await page.getByTestId('batch-actions').click();
-  await page.locator('.sheet .li', { hasText: action }).first().click();
+  await page.locator('.sheetbg:not(.closing) .sheet .li', { hasText: action }).first().click();
 }
 
 test('бібліотека: оцінки, прапорці, фільтри, сортування, альбоми, версії, пакетний експорт', async ({ page }) => {
@@ -37,13 +37,13 @@ test('бібліотека: оцінки, прапорці, фільтри, со
   // оцінка і прапорець у редакторі
   await openCell(page, 'landscape.jpg');
   await page.getByLabel('Меню').click(); await page.getByLabel('Оцінка 5').click();
-  await page.getByLabel('Меню').click(); await page.locator('.sheet .seg button', { hasText: 'Позначено' }).click();
+  await page.getByLabel('Меню').click(); await page.locator('.sheetbg:not(.closing) .sheet .seg button', { hasText: 'Позначено' }).click();
   await page.getByLabel('До бібліотеки').click();
   await expect(page.locator('.cell[aria-label="landscape.jpg"] .badges')).toContainText('★★★★★');
 
   // пакетна оцінка й відхилення
   await selectCells(page, ['portrait.jpg', 'night.jpg']);
-  await batch(page, 'Оцінка…'); await page.locator('.sheet .li', { hasText: /^★★★$/ }).click();
+  await batch(page, 'Оцінка…'); await page.locator('.sheetbg:not(.closing) .sheet .li', { hasText: /^★★★$/ }).click();
   await expect(page.locator('.toast', { hasText: 'Готово' })).toBeVisible();
   await batch(page, 'Відхилити');
   await page.locator('.top .txtbtn', { hasText: 'Скасувати' }).click();
@@ -62,16 +62,16 @@ test('бібліотека: оцінки, прапорці, фільтри, со
   expect((await names(page))[0]).toBe('landscape.jpg');
 
   // альбом: створити, додати 2 фото, фільтр, перейменувати
-  await page.getByLabel('Меню').click(); await page.locator('.sheet .li', { hasText: 'Новий альбом' }).click();
+  await page.getByLabel('Меню').click(); await page.locator('.sheetbg:not(.closing) .sheet .li', { hasText: 'Новий альбом' }).click();
   await prompt(page, 'Подорож');
   await selectCells(page, ['landscape.jpg', 'portrait.jpg']);
-  await batch(page, 'Додати в альбом…'); await page.locator('.sheet .li', { hasText: 'Подорож' }).click();
+  await batch(page, 'Додати в альбом…'); await page.locator('.sheetbg:not(.closing) .sheet .li', { hasText: 'Подорож' }).click();
   await expect(page.locator('.toast', { hasText: 'Готово' })).toBeVisible();
   await page.locator('.top .txtbtn', { hasText: 'Скасувати' }).click();
   await chip(page, '▣ Подорож').click();
   expect((await names(page)).sort()).toEqual(['landscape.jpg', 'portrait.jpg']);
-  await page.getByLabel('Меню').click(); await page.locator('.sheet .li', { hasText: 'Керувати альбомами' }).click();
-  await page.locator('.sheet .txtbtn', { hasText: 'Назва' }).click(); await prompt(page, 'Карпати');
+  await page.getByLabel('Меню').click(); await page.locator('.sheetbg:not(.closing) .sheet .li', { hasText: 'Керувати альбомами' }).click();
+  await page.locator('.sheetbg:not(.closing) .sheet .txtbtn', { hasText: 'Назва' }).click(); await prompt(page, 'Карпати');
   await expect(chip(page, '▣ Карпати')).toBeVisible();
 
   // після перезапуску все збережено
@@ -86,13 +86,13 @@ test('бібліотека: оцінки, прапорці, фільтри, со
   // версії
   await openCell(page, 'portrait.jpg');
   await setNum(page, 'Експозиція', '1');
-  await page.getByLabel('Меню').click(); await page.locator('.sheet .li', { hasText: 'Версії фото' }).click();
+  await page.getByLabel('Меню').click(); await page.locator('.sheetbg:not(.closing) .sheet .li', { hasText: 'Версії фото' }).click();
   await page.getByTestId('version-save').click(); await prompt(page, 'Світла');
   await expect(page.locator('.toast', { hasText: 'Версію збережено' })).toBeVisible();
   await setNum(page, 'Експозиція', '-1');
-  await page.getByLabel('Меню').click(); await page.locator('.sheet .li', { hasText: 'Версії фото' }).click();
-  await expect(page.locator('.sheet .li', { hasText: 'Світла' })).toBeVisible();
-  await page.locator('.sheet .li', { hasText: 'Світла' }).locator('.txtbtn', { hasText: 'Відкрити' }).click();
+  await page.getByLabel('Меню').click(); await page.locator('.sheetbg:not(.closing) .sheet .li', { hasText: 'Версії фото' }).click();
+  await expect(page.locator('.sheetbg:not(.closing) .sheet .li', { hasText: 'Світла' })).toBeVisible();
+  await page.locator('.sheetbg:not(.closing) .sheet .li', { hasText: 'Світла' }).locator('.txtbtn', { hasText: 'Відкрити' }).click();
   expect((await rec(page)).exposure).toBe(1);
   await page.getByLabel('До бібліотеки').click();
   await expect(page.locator('.cell[aria-label="portrait.jpg"] .badges')).toContainText('●');
@@ -105,9 +105,9 @@ test('бібліотека: оцінки, прапорці, фільтри, со
   await page.getByTestId('select').click();
   await page.locator('.top .txtbtn', { hasText: 'Усі' }).click();
   await batch(page, 'Експортувати…');
-  await page.locator('.sheet .txtbtn', { hasText: 'Підготувати файли' }).click();
+  await page.locator('.sheetbg:not(.closing) .sheet .txtbtn', { hasText: 'Підготувати файли' }).click();
   await expect(page.getByTestId('save-photos')).toBeVisible({ timeout: 120000 });
-  await expect(page.locator('.sheet .report').last()).toContainText('Готово: 3 файлів');
+  await expect(page.locator('.sheetbg:not(.closing) .sheet .report').last()).toContainText('Готово: 3 файлів');
   await page.getByTestId('save-photos').click();
   await page.waitForFunction(() => (window as any).__sharedFiles);
   const files = await page.evaluate(() => (window as any).__sharedFiles);

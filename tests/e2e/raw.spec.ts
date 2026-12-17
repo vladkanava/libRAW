@@ -40,7 +40,7 @@ test('RAW (DNG): LibRaw у WebAssembly без потоків — колір, н�
   // експорт повного розміру (повне декодування в окремому Worker)
   await page.evaluate(() => { (navigator as any).canShare = () => true; (navigator as any).share = async (d: any) => { (window as any).__file = d.files[0]; }; });
   await page.getByLabel('Експорт').click();
-  const sh = page.locator('.sheet').last();
+  const sh = page.locator('.sheetbg:not(.closing) .sheet').last();
   await sh.locator('.row', { hasText: 'Формат' }).locator('button', { hasText: 'JPEG' }).click();
   await sh.locator('.row', { hasText: 'Розмір' }).first().locator('button', { hasText: 'Оригінал' }).click();
   await sh.getByPlaceholder('Текст водяного знака').fill('');

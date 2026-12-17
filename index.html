@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-<meta name="theme-color" content="#1c1c1c" />
+<meta name="theme-color" content="#121214" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -11,10 +11,13 @@
 <meta name="color-scheme" content="dark" />
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 <link rel="icon" href="icons/icon-192.png" />
+<!-- заставка iPhone 6.9″ (440×956 pt, 3×) -->
+<link rel="apple-touch-startup-image" href="icons/splash-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
 <title>Проявка</title>
 </head>
 <body>
 <div id="app"></div>
+<div class="splash" id="splash" style="position:fixed;inset:0;z-index:100;background:#161618;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#e8e8e8;font-family:-apple-system,system-ui,sans-serif"><img src="icons/icon-512.png" alt="" width="120" height="120" style="border-radius:28px" /><b style="font-size:22px">Проявка</b></div>
 <noscript>Для роботи потрібен JavaScript.</noscript>
 <script type="module" src="/src/main.ts"></script>
 </body>

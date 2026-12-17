@@ -60,7 +60,7 @@ export function openExportSheet(ed: Editor) {
       try {
         ed.flushSave();
         await prepareAI(ed.ren!, ed.recipe); // AI-маски й карта глибини мають бути готові
-        const file = await exportImage(ed.ren!, ed.recipe, ed.blob, ed.photo.name, ed.photo.meta, o, (f, st) => { (bar.firstChild as HTMLElement).style.width = f * 100 + '%'; status.textContent = st + '…'; });
+        const file = await exportImage(ed.ren!, ed.recipe, ed.blob, ed.photo.name, ed.photo.meta, o, (f, st) => { bar.style.setProperty('--p', String(f)); status.textContent = st + '…'; });
         status.textContent = `Готово: ${file.name}, ${fmtBytes(file.size)}`;
         const save = h('button', { class: 'txtbtn primary', 'data-testid': 'save-photos' }, 'Зберегти у Фото');
         save.addEventListener('click', async () => {

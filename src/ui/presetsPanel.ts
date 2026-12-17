@@ -24,7 +24,11 @@ export const presetsPanel: PanelDef = {
       h('button', { class: 'txtbtn primary', onclick: () => openSavePreset(ed) }, 'Зберегти пресет'),
       h('button', { class: 'txtbtn', onclick: () => importPresetsUI(() => ed.refreshPanel()) }, 'Імпорт'),
       h('button', { class: 'txtbtn', onclick: () => exportPresetsUI() }, 'Експорт усіх'));
-    el.append(head);
+    // швидкий доступ: копіювання/вставлення налаштувань одразу з першої вкладки (для інших фото — «Вибрати» в бібліотеці → «Дії»)
+    const cp = h('div', { class: 'row' },
+      h('button', { class: 'txtbtn', 'data-testid': 'quick-copy', onclick: () => copySettingsUI(ed) }, 'Скопіювати налаштування'),
+      clipboardData() ? h('button', { class: 'txtbtn', 'data-testid': 'quick-paste', onclick: () => void pasteSettings(ed) }, 'Вставити') : null);
+    el.append(head, cp);
     const sess = ed.presetSession;
     if (sess) {
       const s = new Slider({

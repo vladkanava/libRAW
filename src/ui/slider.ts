@@ -8,15 +8,15 @@ export interface SliderOpts {
 }
 
 export class Slider {
-  el: HTMLElement; private th: HTMLElement; private fl: HTMLElement; private valEl: HTMLElement;
+  el: HTMLElement; private th: HTMLElement; private thw: HTMLElement; private fl: HTMLElement; private valEl: HTMLElement;
   value: number; private o: SliderOpts;
   constructor(o: SliderOpts) {
     this.o = o; this.value = o.value;
     const tr = h('div', { class: 'tr' }, h('div', { class: 'ln' }));
-    this.fl = h('div', { class: 'fl' }); this.th = h('div', { class: 'th' });
+    this.fl = h('div', { class: 'fl' }); this.th = h('div', { class: 'th' }); this.thw = h('div', { class: 'thw' }, this.th);
     const def = o.def ?? 0;
     if (def > o.min && def < o.max) tr.append(h('div', { class: 'zero', style: `left:${((def - o.min) / (o.max - o.min)) * 100}%` }));
-    tr.append(this.fl, this.th);
+    tr.append(this.fl, this.thw);
     this.valEl = h('button', { class: 'val', 'aria-label': `Значення: ${o.label}` });
     this.el = h('div', { class: 'sl', 'data-label': o.label }, h('div', { class: 'hd' }, h('span', { class: 'lb' }, o.label), this.valEl), tr);
     this.valEl.addEventListener('click', () => this.editNumber());
@@ -34,8 +34,9 @@ export class Slider {
   private render() {
     const { min, max } = this.o; const def = this.o.def ?? 0;
     const f = (this.value - min) / (max - min), z = (Math.min(Math.max(def, min), max) - min) / (max - min);
-    this.th.style.left = f * 100 + '%';
-    this.fl.style.left = Math.min(f, z) * 100 + '%'; this.fl.style.width = Math.abs(f - z) * 100 + '%';
+    // лише transform: повзунець і заповнення рухаються на композиторі (без перерахунку розкладки)
+    this.thw.style.transform = `translateX(${f * 100}%)`;
+    this.fl.style.transform = `translateX(${Math.min(f, z) * 100}%) scaleX(${Math.abs(f - z)})`;
     this.valEl.textContent = this.fmt(this.value);
     this.el.classList.toggle('changed', Math.abs(this.value - def) > 1e-9);
   }
@@ -58,6 +59,7 @@ export class Slider {
       }
       lastTap = now;
       this.o.onStart?.();
+      this.el.classList.add('drag');
     });
     tr.addEventListener('pointermove', (e) => {
       if (e.pointerId !== id) return;
@@ -76,7 +78,7 @@ export class Slider {
     });
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
-      id = -1; this.el.classList.remove('fine');
+      id = -1; this.el.classList.remove('fine', 'drag');
       if (!moved) {
         // одиночний дотик по треку: переміщення до точки (лише після паузи, щоб не заважати подвійному)
         const rect = tr.getBoundingClientRect();

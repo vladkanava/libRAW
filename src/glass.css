@@ -1,0 +1,145 @@
+/* «Рідке скло»: напівпрозорі панелі з розмиттям і насиченням, тонкі світлі краї, м'які тіні, великі радіуси.
+   Фото й сцена — нейтральні; скло й кольоровий акцент — лише на елементах керування.
+   Анімації — лише transform/opacity (композитор, 120 Гц), пружинні криві. */
+:root {
+  --tint: #0a84ff;            /* акцент — лише на керуванні */
+  --glass: rgba(46, 46, 50, .55);
+  --glass-strong: rgba(34, 34, 38, .74);
+  --glass-blur: blur(22px) saturate(180%);
+  --glass-edge: rgba(255, 255, 255, .14);
+  --glass-hi: inset 0 1px 0 rgba(255, 255, 255, .20), inset 0 0 0 .5px rgba(255, 255, 255, .10);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, .36), 0 1px 3px rgba(0, 0, 0, .28);
+  /* пружина (лінійна апроксимація згасаючого коливання) і запасна крива */
+  --spring: cubic-bezier(.2, .9, .25, 1.12);
+  --spring-soft: cubic-bezier(.25, .8, .3, 1);
+  --bg: #121214;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.067, 1.099 24.3%, 1.108 26%, 1.103, 1.085 30.4%, 1.019 36.6%, .991 40.8%, .978 45.4%, .983 52.1%, 1.003 63.5%, 1.001 75%, 1);
+  }
+}
+
+.glass, .top .ib, .top .txtbtn, .tabs, .sheet, .toast, .fab, .hist, .badge, .seg, .chip, .txtbtn, .heal-hint {
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+}
+
+/* Верхня панель: кнопки — скляні «таблетки» */
+.top { background: transparent; gap: 8px; position: relative; z-index: 5; }
+.top .ib { background: var(--glass); border-radius: 22px; box-shadow: var(--glass-hi), var(--glass-shadow); }
+.top .ib + .ib { margin-left: 0; }
+.ib, .txtbtn, .chip, .seg button, .tab, .fab, .li, .sheet .li, .sw, .pcell { transition: transform .35s var(--spring), opacity .2s ease, background-color .2s ease, color .2s ease; }
+.ib:active, .txtbtn:active, .chip:active, .seg button:active, .tab:active, .fab:active, .pcell:active { transform: scale(.92); background: inherit; opacity: 1; }
+.top .ib:active { background: var(--glass-strong); }
+
+/* Текстові кнопки — скляні капсули, мінімум 44 pt заввишки */
+.txtbtn { min-height: 44px; height: auto; padding: 0 16px; border-radius: 22px; background: rgba(255, 255, 255, .09); box-shadow: var(--glass-hi); }
+.txtbtn.primary { background: var(--tint); color: #fff; box-shadow: var(--glass-hi), 0 6px 18px rgba(10, 132, 255, .35); }
+.txtbtn.sm { min-height: 36px; }
+.txtbtn[disabled] { opacity: .4; }
+
+/* Бібліотека: фото нейтральні, кнопка «Додати» — скляна з акцентом */
+.lib { padding-bottom: calc(var(--sb) + 110px); }
+.cell { border-radius: 4px; }
+.cell.sel::after { border: 3px solid var(--tint); border-radius: 4px; }
+.cell.sel .chk { background: var(--tint); border-color: #fff; }
+.fab { background: rgba(10, 132, 255, .78); color: #fff; border: .5px solid rgba(255, 255, 255, .28); box-shadow: var(--glass-hi), 0 12px 30px rgba(10, 132, 255, .35), 0 2px 6px rgba(0, 0, 0, .35); height: 56px; border-radius: 28px; left: 50%; right: auto; transform: translateX(-50%); }
+.fab:active { transform: translateX(-50%) scale(.94); }
+.chips { position: relative; z-index: 2; }
+.chip { min-height: 36px; height: auto; border-radius: 18px; background: var(--glass); box-shadow: var(--glass-hi); color: var(--tx); }
+.chip.on { background: #f2f2f7; color: #111; }
+
+/* Редактор: панель — скляний аркуш із великими радіусами, вкладки — плаваюча капсула внизу */
+.dock { background: transparent; position: relative; }
+.panel { background: rgba(28, 28, 31, .92); border-radius: 28px 28px 0 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10); padding-bottom: calc(var(--sb) + 86px); height: calc(min(38vh, 330px) + var(--sb) + 76px); }
+.tabs {
+  position: absolute; left: calc(var(--sl) + 10px); right: calc(var(--sr) + 10px); bottom: calc(var(--sb) + 8px);
+  background: var(--glass); border-radius: 32px; border-top: 0; padding: 6px; gap: 0;
+  box-shadow: var(--glass-hi), var(--glass-shadow); z-index: 4;
+}
+.tab { position: relative; border-radius: 26px; min-width: 66px; color: var(--tx2); }
+.tab::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255, 255, 255, .14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18); opacity: 0; transform: scale(.7); transition: transform .45s var(--spring), opacity .2s ease; z-index: -1; }
+.tab.on { background: transparent; color: var(--tint); }
+.tab.on::before { opacity: 1; transform: scale(1); }
+.tab { isolation: isolate; }
+.seg { background: rgba(255, 255, 255, .07); border-radius: 22px; padding: 3px; box-shadow: var(--glass-hi); }
+.seg button { min-height: 38px; height: auto; border-radius: 19px; padding: 0 16px; }
+.seg button.on { background: #f2f2f7; color: #111; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+
+/* Повзунок: заповнення й повзунець рухаються лише трансформацією */
+.sl .tr .fl { left: 0 !important; width: 100% !important; transform-origin: 0 50%; background: var(--tint); will-change: transform; }
+.sl .tr .thw { position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; will-change: transform; }
+.sl .tr .th { left: 0 !important; width: 26px; height: 26px; margin-left: -13px; top: 2px; border-radius: 13px; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .45), 0 0 0 .5px rgba(0, 0, 0, .2); transition: transform .3s var(--spring); }
+.sl.drag .tr .th { transform: scale(1.18); }
+.sl.fine .tr .th { transform: scale(.82); }
+.sl .tr .ln { background: rgba(255, 255, 255, .16); height: 4px; top: 13px; border-radius: 2px; }
+.sl .tr .fl { height: 4px; top: 13px; border-radius: 2px; }
+.sl .hd .val { min-height: 32px; }
+
+/* Аркуші: скло, великі радіуси, пружинна поява; тло затемнюється плавно */
+.sheetbg { background: rgba(0, 0, 0, .38); animation: fade-in .25s ease both; }
+.sheet { background: var(--glass-strong); border-radius: 30px 30px 0 0; border: .5px solid var(--glass-edge); border-bottom: 0; box-shadow: var(--glass-hi), 0 -10px 40px rgba(0, 0, 0, .4); animation: sheet-in .55s var(--spring) both; }
+.sheet::before { content: ""; display: block; width: 38px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .25); margin: -4px auto 10px; }
+.sheetbg.closing { animation: fade-out .2s ease both; }
+.sheetbg.closing .sheet { animation: sheet-out .22s ease-in both; }
+.sheet .li { border-bottom-color: rgba(255, 255, 255, .08); min-height: 48px; }
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+
+/* Тости й значки — скляні капсули */
+.toast { background: var(--glass-strong); border: .5px solid var(--glass-edge); border-radius: 22px; box-shadow: var(--glass-hi), var(--glass-shadow); bottom: calc(var(--sb) + 120px); animation: toast-in .5s var(--spring) both; }
+.toast.err { background: rgba(120, 36, 30, .78); }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 16px) scale(.96); } to { opacity: 1; transform: translate(-50%, 0); } }
+.hist { background: var(--glass); border-radius: 14px; box-shadow: var(--glass-hi), var(--glass-shadow); }
+.badge { background: var(--glass-strong); border-radius: 14px; padding: 6px 12px; font-weight: 600; box-shadow: var(--glass-hi); transition: opacity .2s ease, transform .4s var(--spring), visibility 0s; }
+.badge.hidden { display: block !important; opacity: 0; transform: scale(.8); visibility: hidden; transition: opacity .2s ease, transform .4s var(--spring), visibility 0s .2s; }
+
+/* Прогрес — масштаб, а не ширина */
+.progress { background: rgba(255, 255, 255, .12); height: 6px; border-radius: 3px; }
+.progress > div { width: 100% !important; transform: scaleX(var(--p, 0)); transform-origin: 0 50%; background: var(--tint); transition: transform .25s var(--spring-soft); }
+
+/* Перемикання вкладок: вміст панелі з'являється з легким зсувом */
+.panel.enter > * { animation: panel-in .42s var(--spring) both; }
+@keyframes panel-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* Перехід із сітки у редактор: мініатюра «злітає» на місце фото */
+.fly { position: fixed; z-index: 50; object-fit: cover; border-radius: 4px; pointer-events: none; transform-origin: 0 0; will-change: transform, opacity; }
+
+/* Заставка під час запуску */
+.splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #161618; transition: opacity .35s ease; }
+.splash img { width: 120px; height: 120px; border-radius: 28px; box-shadow: 0 16px 50px rgba(0, 0, 0, .5); animation: splash-in .7s var(--spring) both; }
+.splash b { font-size: 22px; letter-spacing: .2px; animation: fade-in .6s .15s ease both; }
+.splash.out { opacity: 0; pointer-events: none; }
+@keyframes splash-in { from { transform: scale(.82); opacity: 0; } }
+
+/* Свайп між фото в редакторі */
+.stage canvas.swipe { transition: transform .32s var(--spring-soft), opacity .25s ease; }
+
+/* Менше прозорості — суцільні панелі без розмиття (iOS: Параметри → Доступність → Збільшити контраст) */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: #2c2c2e; --glass-strong: #1f1f22; }
+  .glass, .top .ib, .top .txtbtn, .tabs, .sheet, .toast, .fab, .hist, .badge, .seg, .chip, .txtbtn, .heal-hint { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .fab { background: var(--tint); }
+  .toast.err { background: #5a2a26; }
+  .panel { background: #1c1c1e; }
+}
+/* те саме вручну (меню бібліотеки → «Менше прозорості») — Safari може не передавати системне налаштування */
+html.solid { --glass: #2c2c2e; --glass-strong: #1f1f22; }
+html.solid :is(.glass, .top .ib, .top .txtbtn, .tabs, .sheet, .toast, .fab, .hist, .badge, .seg, .chip, .txtbtn, .heal-hint) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.solid .fab { background: var(--tint); }
+html.solid .toast.err { background: #5a2a26; }
+html.solid .panel { background: #1c1c1e; }
+/* Менше руху — без пружин і зсувів, лише миттєві зміни */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001s !important; animation-delay: 0s !important; transition-duration: .001s !important; }
+}
+
+/* Цілі дотику ≥ 44 pt (керування великим пальцем однієї руки) */
+.chip { min-height: 44px; min-width: 44px; }
+.seg button { min-height: 44px; min-width: 44px; }
+.sl .hd { align-items: center; }
+.sl .hd .val { min-height: 44px; min-width: 56px; margin: -6px 0; }
+select { min-height: 44px; }
+.chips select { height: 44px !important; }

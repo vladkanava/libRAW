@@ -76,11 +76,33 @@ export function toast(msg: string, err = false, ms = 2600) {
   toastT = window.setTimeout(() => { toastEl?.remove(); toastEl = null; }, ms);
 }
 
+/** Тост із прогресом (імпорт): та сама капсула, смуга росте трансформацією. */
+export function progressToast(msg: string, f: number) {
+  if (!toastEl || !toastEl.querySelector('.progress')) {
+    toastEl?.remove();
+    toastEl = h('div', { class: 'toast', role: 'status' }, h('span'), h('div', { class: 'progress', style: 'margin:8px 0 0;min-width:180px' }, h('div')));
+    document.getElementById('app')!.append(toastEl);
+  }
+  (toastEl.firstChild as HTMLElement).textContent = msg;
+  (toastEl.querySelector('.progress') as HTMLElement).style.setProperty('--p', String(Math.max(0, Math.min(1, f))));
+  clearTimeout(toastT);
+  toastT = window.setTimeout(() => { toastEl?.remove(); toastEl = null; }, 60000);
+}
+
 export interface Sheet { el: HTMLElement; body: HTMLElement; close: () => void }
 export function sheet(title: string, build: (body: HTMLElement, close: () => void) => void, onClose?: () => void): Sheet {
   const body = h('div', { class: 'sheet', role: 'dialog', 'aria-label': title }, h('h2', null, title));
   const bg = h('div', { class: 'sheetbg' }, body);
-  const close = () => { bg.remove(); onClose?.(); };
+  let closed = false;
+  // закриття з анімацією (аркуш з'їжджає вниз); під «менше руху» — одразу
+  const close = () => {
+    if (closed) return; closed = true; onClose?.();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { bg.remove(); return; }
+    // аркуш, що зникає, — лише картинка: недоступний для дотиків і читачів екрана, не плутається з новим
+    bg.classList.add('closing'); bg.style.pointerEvents = 'none'; bg.inert = true; bg.setAttribute('aria-hidden', 'true');
+    bg.querySelectorAll('[aria-label]').forEach((e) => e.removeAttribute('aria-label'));
+    setTimeout(() => bg.remove(), 230);
+  };
   bg.addEventListener('pointerdown', (e) => { if (e.target === bg) close(); });
   build(body, close);
   document.getElementById('app')!.append(bg);
