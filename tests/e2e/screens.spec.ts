@@ -157,3 +157,26 @@ test('свайп між фото в редакторі, швидке копію�
   const box2 = (await page.getByTestId('quick-copy').boundingBox())!;
   expect(box2.height).toBeGreaterThanOrEqual(44); // ціль дотику ≥ 44 pt
 });
+
+test('«Зменшити рух»: без анімацій, аркуш закривається одразу, перехід із сітки й свайп працюють', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  await importFiles(page, ['portrait.jpg', 'landscape.jpg']);
+  // тривалості анімацій і переходів зведено майже до нуля
+  const dur = await page.evaluate(() => { const f = document.querySelector('[data-testid="import"]')!; const cs = getComputedStyle(f); return [parseFloat(cs.transitionDuration), parseFloat(getComputedStyle(document.querySelector('.toast') ?? f).animationDuration || '0')]; });
+  expect(Math.max(...dur)).toBeLessThan(0.01);
+  // аркуш закривається одразу, без 230 мс анімації
+  await page.getByLabel('Меню').click();
+  await expect(page.locator('.sheetbg')).toHaveCount(1);
+  await page.locator('.sheetbg').click({ position: { x: 20, y: 20 } });
+  expect(await page.locator('.sheetbg').count()).toBe(0);
+  // відкриття фото без «злітання» з сітки
+  await page.locator('.cell').first().click();
+  expect(await page.locator('.fly').count()).toBe(0);
+  await expect(page.locator('.msg')).toBeHidden({ timeout: 60000 });
+  const id0 = await page.evaluate(() => (window as any).app.editor.photo.id);
+  const box = (await page.locator('.stage').boundingBox())!; const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.8, y); await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.2, y, { steps: 10 }); await page.mouse.up();
+  await expect.poll(() => page.evaluate(() => (window as any).app.editor.photo.id)).not.toBe(id0);
+});
