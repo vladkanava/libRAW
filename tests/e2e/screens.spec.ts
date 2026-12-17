@@ -180,3 +180,34 @@ test('«Зменшити рух»: без анімацій, аркуш закр�
   await page.mouse.move(box.x + box.width * 0.2, y, { steps: 10 }); await page.mouse.up();
   await expect.poll(() => page.evaluate(() => (window as any).app.editor.photo.id)).not.toBe(id0);
 });
+
+test('швидке перемикання фото: показується останнє відкрите, а не те, що довше декодувалося', async ({ page }) => {
+  test.setTimeout(120000);
+  await page.goto('./');
+  await importFiles(page, ['landscape.jpg', 'synthetic.dng', 'portrait.jpg']);
+  await page.locator('.cell[aria-label="landscape.jpg"]').click();
+  await expect(page.locator('.msg')).toBeHidden({ timeout: 60000 });
+  // відкриваємо RAW і одразу JPEG (як два швидкі свайпи)
+  await page.evaluate(() => {
+    const app = (window as any).app; const all = app.visiblePhotos();
+    const raw = all.find((p: any) => p.name === 'synthetic.dng'); const jpg = all.find((p: any) => p.name === 'portrait.jpg');
+    // оригінал RAW «читається» на 1.5 с довше — застаріле завантаження гарантовано завершується останнім
+    const orig = app.getBlob.bind(app);
+    app.getBlob = async (id: string) => { const b = await orig(id); if (id === raw.id) await new Promise((r) => setTimeout(r, 1500)); return b; };
+    app.switchTo(raw); app.switchTo(jpg);
+  });
+  await expect(page.locator('.msg')).toBeHidden({ timeout: 60000 });
+  await page.waitForTimeout(4000); // дати застарілому завантаженню RAW завершитися
+  const st = await page.evaluate(async () => {
+    const app = (window as any).app; const ed = app.editor; const own = await app.getBlob(ed.photo.id);
+    // оригінал, з якого робиться повнорозмірний експорт, — саме цього фото
+    return { name: ed.photo.name, id: ed.photo.id, src: ed.ren.sourceId, full: ed.ren.full, w: ed.photo.w, h: ed.photo.h, ready: ed.ready, blobOk: ed.blob.size === own.size && ed.blob.type === own.type, msg: ed.msg.textContent };
+  });
+  expect(st.blobOk).toBe(true);
+  expect(st.msg).not.toContain('Не вдалося');
+  expect(st.name).toBe('portrait.jpg');
+  expect(st.src).toBe(st.id);
+  expect([st.full.w, st.full.h]).toEqual([st.w, st.h]);
+  expect(st.ready).toBe(true);
+  expect(page.url()).toContain(st.id);
+});

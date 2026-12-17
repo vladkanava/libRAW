@@ -83,7 +83,11 @@ export class Editor {
     new ResizeObserver(() => { this.resize(); this.revealTab(false); }).observe(this.stage);
   }
 
+  /** Номер останнього відкриття: швидкі свайпи можуть почати кілька завантажень, показується лише останнє. */
+  private openTok = 0;
   async open(photo: Photo) {
+    const tok = ++this.openTok;
+    this.ready = false; // до завантаження нового фото правки й рендер не йдуть на старе джерело
     this.photo = photo;
     this.recipe = normalizeRecipe(photo.recipe);
     this.history = [{ label: 'Відкрито', r: cloneRecipe(this.recipe) }]; this.hi = 0;
@@ -93,14 +97,17 @@ export class Editor {
     this.msg.textContent = 'Завантаження фото…'; this.msg.classList.remove('hidden');
     try {
       if (!this.ren) this.createRenderer();
-      await this.reloadSource();
+      await this.reloadSource(tok);
+      if (tok !== this.openTok) return; // тим часом відкрито інше фото
       await ensureLut(this.ren!, this.recipe);
+      if (tok !== this.openTok) return;
       this.msg.classList.add('hidden');
       this.ready = true;
       this.selectTool(this.tool);
       this.resize();
       this.requestRender();
     } catch (e) {
+      if (tok !== this.openTok) return;
       console.error(e);
       this.msg.textContent = 'Не вдалося відкрити фото: ' + ((e as Error | null)?.message || e);
     }
@@ -135,12 +142,15 @@ export class Editor {
     } catch (e) { this.msg.textContent = 'Не вдалося відновити графіку: ' + ((e as Error | null)?.message || e); }
   }
 
-  private async reloadSource() {
-    const blob = await this.host.getBlob(this.photo.id);
+  private async reloadSource(tok = this.openTok) {
+    const photo = this.photo;
+    const blob = await this.host.getBlob(photo.id);
+    if (tok !== this.openTok) return; // застаріле завантаження (відкрито інше фото) — нічого не чіпати
     if (!blob) throw new Error('оригінал не знайдено в сховищі');
     this.blob = blob;
     const ren = this.ren!;
-    const d = await decodeProxy(blob, this.photo.name, ren.maxTex);
+    const d = await decodeProxy(blob, photo.name, ren.maxTex);
+    if (tok !== this.openTok) return;
     const tex = d.linear16 ? ren.makeSourceTexLinear(d.linear16, d.pw, d.ph) : ren.makeSourceTex(d.pixels, d.pw, d.ph);
     ren.setSource(tex, d.pw, d.ph, { w: d.fullW, h: d.fullH });
     ren.sourceId = this.photo.id;
