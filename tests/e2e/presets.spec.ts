@@ -34,13 +34,15 @@ const SET_ALL = () => {
   r.calibration = { shadowTint: 4, redHue: 6, redSat: -5, greenHue: -3, greenSat: 4, blueHue: 2, blueSat: 9 };
   r.optics.defringePurple = 10;
   r.masks = [{ id: 'm1', name: 'Небо', amount: 80, invert: false, comps: [{ id: 'c1', type: 'linear', mode: 'add', invert: false, x0: 0.5, y0: 0, x1: 0.5, y1: 0.5 }], adj: { ...R.defaultLocal(), exposure: -0.4, saturation: 15 } }];
+  r.bw = true; r.pointColor = [{ L: 0.6, C: 0.12, h: 1.1, hueShift: 8, satShift: -12, lumShift: 5, range: 40 }];
+  r.lensBlur = { amount: 35, focus: 30, range: 25 };
   r.crop = { cx: 0.5, cy: 0.5, cw: 0.7, ch: 0.7, angle: 3, aspect: 'free' };
   r.geometry.vertical = 12;
   (window as any).app.editor.setRecipe(r, 'test');
   return JSON.parse(JSON.stringify((window as any).app.editor.recipe));
 };
 
-const COMPARE_KEYS = ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint', 'vibrance', 'saturation', 'texture', 'clarity', 'dehaze', 'curve', 'pcurve', 'hsl', 'bwMix', 'grade', 'vignette', 'grain', 'sharpen', 'nr', 'calibration', 'optics', 'profile'];
+const COMPARE_KEYS = ['exposure', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temp', 'tint', 'vibrance', 'saturation', 'texture', 'clarity', 'dehaze', 'curve', 'pcurve', 'hsl', 'bwMix', 'grade', 'vignette', 'grain', 'sharpen', 'nr', 'calibration', 'optics', 'profile', 'bw', 'pointColor', 'lensBlur'];
 
 function compare(a: any, b: any) {
   for (const k of COMPARE_KEYS) expect(b[k], k).toEqual(a[k]);

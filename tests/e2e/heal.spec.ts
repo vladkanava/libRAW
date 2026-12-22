@@ -314,3 +314,42 @@ test('плитковий експорт: плитка з плямою читає
   expect(b.outside).toEqual(b.none);
   expect(b.stroke[2]).toBeGreaterThan(0.71); expect(b.stroke[3]).toBeGreaterThan(0.66);
 });
+
+test('торкання повторюване: після перезапуску й за іншого масштабу — те саме джерело й той самий результат', async ({ page }) => {
+  test.setTimeout(240000);
+  const W = 960, H = 1200; const mole = px2q(W, H, 440, 445);
+  // результат: параметри плями й контрольна сума пікселів експорту ділянки навколо неї
+  const result = () => page.evaluate(() => {
+    const ed = (window as any).app.editor; const s = ed.recipe.heal[0]; const lp = ed.ren.lastPreview;
+    const fw = lp.fullW, fh = lp.fullH; const x = Math.round(s.x * fw) - 40, y = Math.round(s.y * fh) - 40;
+    const px = ed.ren.renderRegion(ed.recipe, fw, fh, { x, y, w: 80, h: 80 }, null, { dither: false, outSRGB: true }, 'h');
+    let h = 0; for (let i = 0; i < px.length; i++) h = (h * 31 + px[i]) >>> 0;
+    const q = (v: number) => Math.round(v * 1e4) / 1e4;
+    return { spot: { x: q(s.x), y: q(s.y), sx: q(s.sx), sy: q(s.sy), r: q(s.r) }, hash: h };
+  });
+  const tap = async (z: number) => {
+    await zoomTo(page, [0.46, 0.37], z);
+    const p = await at(page, mole); await page.mouse.click(p[0], p[1]); await page.waitForTimeout(400);
+    expect((await rec(page)).heal.length).toBe(1);
+    return result();
+  };
+  await open(page, 'blemish-portrait.jpg');
+  const a = await tap(2);
+  // перезапуск застосунку: нове відкриття, новий рендерер
+  await page.getByLabel('Скасувати').click();
+  await page.getByLabel('До бібліотеки').click();
+  await page.reload();
+  await page.locator('.cell[aria-label="blemish-portrait.jpg"]').click();
+  await expect(page.locator('.msg')).toBeHidden({ timeout: 60000 });
+  await page.waitForFunction(() => (window as any).app.editor?.ready);
+  await page.locator('.tab[data-tool="heal"]').click();
+  expect((await rec(page)).heal.length).toBe(0);
+  const b = await tap(2);
+  expect(b).toEqual(a);
+  // інший масштаб: торкання в ту саму точку кадру — та сама пляма й джерело (у межах пікселя), той самий результат
+  await page.getByLabel('Скасувати').click();
+  const c = await tap(3);
+  console.log('heal repeat', JSON.stringify({ a, c }));
+  for (const k of ['x', 'y', 'sx', 'sy'] as const) expect(Math.abs(c.spot[k] - a.spot[k])).toBeLessThan(0.003);
+  expect(Math.abs(c.spot.r - a.spot.r) / a.spot.r).toBeLessThan(0.15);
+});

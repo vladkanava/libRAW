@@ -167,8 +167,10 @@ export const masksPanel: PanelDef = {
       h('h3', null, 'Ефекти'), s('texture', 'Текстура'), s('clarity', 'Чіткість'), s('dehaze', 'Видалення серпанку'),
       h('h3', null, 'Деталі'), s('sharpness', 'Різкість'), s('noise', 'Зменшення шуму', 0, 100),
       h('h3', null, 'Крива маски'));
-    const cc = curveCanvas(ed, () => cur(ed)!.adj.curve);
-    el.append(cc.el, h('div', { class: 'row' }, h('button', { class: 'txtbtn', onclick: () => { const rr = structuredClone(ed.recipe); rr.masks[selMask].adj.curve = [[0, 0], [1, 1]]; ed.setRecipe(rr, 'Скинуто криву маски'); } }, 'Скинути криву')));
+    const cc = curveCanvas(ed, () => cur(ed)!.adj.curve); let rc!: HTMLButtonElement;
+    el.append(cc.el, h('div', { class: 'row' }, rc = h('button', { class: 'txtbtn', disabled: JSON.stringify(cur(ed)!.adj.curve) === '[[0,0],[1,1]]', onclick: () => { const rr = structuredClone(ed.recipe); rr.masks[selMask].adj.curve = [[0, 0], [1, 1]]; ed.setRecipe(rr, 'Скинуто криву маски'); } }, 'Скинути криву')));
+    // «Скинути криву» активна лише тоді, коли криву змінено (оновлюється й під час руху точки)
+    ed.onRecipeChange = () => { const m2 = cur(ed); if (m2) rc.disabled = JSON.stringify(m2.adj.curve) === '[[0,0],[1,1]]'; };
     ed.onHistogram = () => cc.draw();
     ed.overlayDraw = (ctx) => drawOverlay(ed, ctx);
     ed.stageHandler = stageFor(ed, c);

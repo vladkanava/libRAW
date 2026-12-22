@@ -116,4 +116,11 @@ describe('пресети', () => {
     expect(res.heal).toEqual([]);
     expect(GROUPS.filter((g) => !g.defaultOn).map((g) => g.id)).toEqual(['crop', 'geometry', 'heal']);
   });
+  it('кожне поле рецепта входить у групу пресета/копіювання (новий параметр не випаде з пресетів)', () => {
+    const grouped = new Set(GROUPS.flatMap((g) => g.keys));
+    const missing = Object.keys(defaultRecipe()).filter((k) => k !== 'v' && !grouped.has(k));
+    expect(missing).toEqual([]);
+    // і кожен ключ групи — справжнє поле рецепта
+    expect([...grouped].filter((k) => !(k in defaultRecipe()))).toEqual([]);
+  });
 });

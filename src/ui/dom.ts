@@ -135,13 +135,17 @@ export function promptSheet(title: string, value: string, okLabel = 'Готов�
 }
 
 /** Вибір файлів. accept=null — без обмежень (щоб iOS не блокував .xmp/.cube). */
+/** Незавершений попередній вибір файлів (браузер міг не надіслати cancel) — закривається новим викликом. */
+let pickPending: (() => void) | null = null;
 export function pickFiles(accept: string | null, multiple = true): Promise<File[]> {
+  pickPending?.();
   return new Promise((res) => {
-    const inp = h('input', { type: 'file', style: 'position:fixed;left:-1000px;top:0;opacity:0' }) as HTMLInputElement;
+    const inp = h('input', { type: 'file', 'aria-hidden': 'true', tabindex: '-1', style: 'position:fixed;left:-1000px;top:0;opacity:0' }) as HTMLInputElement;
     if (accept) inp.accept = accept;
     inp.multiple = multiple;
     let settled = false;
-    const done = () => { if (settled) return; settled = true; res(Array.from(inp.files ?? [])); inp.remove(); };
+    const done = () => { if (settled) return; settled = true; if (pickPending === done) pickPending = null; res(Array.from(inp.files ?? [])); inp.remove(); };
+    pickPending = done;
     inp.addEventListener('change', done);
     // деякі браузери шлють cancel перед change — чекаємо й перевіряємо, чи файли все ж вибрано
     inp.addEventListener('cancel', () => setTimeout(done, 600));
