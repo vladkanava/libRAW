@@ -102,6 +102,6 @@ export class Slider {
       if (isFinite(v)) { const q = this.q(v); this.set(q); this.o.onInput(q); this.o.onCommit(q); }
     };
     inp.addEventListener('blur', done, { once: true });
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { inp.value = String(this.value); inp.blur(); } });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { e.preventDefault(); inp.value = String(this.value); inp.blur(); } });
   }
 }

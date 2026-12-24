@@ -116,7 +116,7 @@
 /* Заставка під час запуску */
 .splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #161618; transition: opacity .35s ease; }
 .splash img { width: 120px; height: 120px; border-radius: 28px; box-shadow: 0 16px 50px rgba(0, 0, 0, .5); animation: splash-in .7s var(--spring) both; }
-.splash b { font-size: 22px; letter-spacing: .2px; animation: fade-in .6s .15s ease both; }
+.splash b { font-size: 1.375rem; letter-spacing: .2px; animation: fade-in .6s .15s ease both; }
 .splash.out { opacity: 0; pointer-events: none; }
 @keyframes splash-in { from { transform: scale(.82); opacity: 0; } }
 
@@ -158,7 +158,7 @@ select { min-height: 44px; }
 /* назва пресета під мініатюрою — теж ціль дотику 44 pt (Safari не розтягує кнопку сам) */
 .pcell .nm { display: block; width: 100%; min-height: 44px; margin-top: -6px; line-height: 1.2; padding: 0 2px; }
 /* iOS Safari наближає сторінку при фокусі на полі зі шрифтом < 16 px і лишає її наближеною — поля 16 px */
-input, select, textarea, .sl input.num { font-size: 16px; }
+input, select, textarea, .sl input.num { font-size: max(16px, 1rem); }
 /* Крок назад/уперед унизу на фото — у зоні великого пальця */
 .quick { position: absolute; left: calc(var(--sl) + 10px); bottom: 10px; display: flex; gap: 8px; z-index: 3; }
 .quick .ib { background: var(--glass); border-radius: 22px; box-shadow: var(--glass-hi), var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
@@ -172,3 +172,30 @@ html.solid .quick .ib { -webkit-backdrop-filter: none; backdrop-filter: none; ba
 #app:has(.sheetbg:not(.closing)) .fab { opacity: 0; pointer-events: none; }
 /* запас на початку й у кінці капсули вкладок: крайня вкладка не заходить під закруглений край */
 .tabs::before, .tabs::after { content: ""; flex: 0 0 6px; }
+/* Аудит верстки: цілі дотику ≥ 44 pt і повні назви */
+input:not([type=checkbox]):not([type=range]):not(.num), select { min-height: 44px; }
+.sheet label.ck { min-height: 44px; }
+.txtbtn.sm { position: relative; min-width: 44px; }
+.txtbtn.sm::before { content: ''; position: absolute; left: 0; right: 0; top: -4px; bottom: -4px; }
+.pcell .nm { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; min-height: 44px; }
+.panel, .sheet { overflow-x: hidden; } /* бігунок повзунка (translateX) не розширює панель — вона не «їде» вбік */
+.preset-grid { grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr)); } /* зі збільшеним шрифтом — менше колонок, назви вміщаються */
+/* смуга кнопок у панелі доходить до краю екрана, але останню кнопку можна прокрутити з-під вирізу */
+.chips.inpanel::after { content: ''; flex: none; width: calc(var(--sr) + 8px); }
+@media (orientation: landscape) and (max-height: 600px) {
+  .panel { padding-left: 14px; } /* панель — у правій колонці, лівий виріз її не стосується */
+  .quick { bottom: calc(var(--sb) + 10px); }
+}
+.top h1 { font-size: min(1.0625rem, 19px); } /* заголовок панелі росте з динамічним шрифтом лише до 19 pt, як навігаційні заголовки iOS */
+.toast { pointer-events: none; } /* повідомлення не перехоплює дотики до кнопок під ним */
+.toast { width: max-content; max-width: calc(100% - var(--sl) - var(--sr) - 32px); text-align: center; } /* довге повідомлення — широке, а не вузька колонка */
+.fab, .txtbtn, .chip, .seg button { white-space: nowrap; } /* підписи кнопок — в один рядок */
+/* сегменти: якщо зі збільшеним шрифтом не вміщаються — прокручуються, а не обрізаються краєм панелі */
+.seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.seg::-webkit-scrollbar { display: none; }
+.seg button { flex: none; }
+.row.rate { flex-wrap: nowrap; }
+.row.rate .ib { flex: 1 1 0; min-width: 44px; max-width: 52px; }
+.seg.ovf-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.seg.ovf-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+.seg.ovf-l.ovf-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }

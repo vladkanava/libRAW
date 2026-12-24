@@ -391,8 +391,8 @@ export class App implements EditorHost {
     sheet('Дії', (b, close) => {
       const li = (label: string, fn: () => void, cls = '', tid = '') => h('button', { class: 'li ' + cls, 'data-testid': tid || null, onclick: () => { close(); fn(); } }, label);
       const p = ed.photo;
-      const stars = h('div', { class: 'row' }, h('span', { style: 'color:var(--tx2);min-width:70px' }, 'Оцінка'),
-        ...[1, 2, 3, 4, 5].map((r) => h('button', { class: 'ib', style: `font-size:22px;color:${r <= p.rating ? '#fff' : '#555'}`, 'aria-label': `Оцінка ${r}`, onclick: () => { p.rating = p.rating === r ? 0 : r; void this.savePhoto(p); close(); toast(p.rating ? `Оцінка: ${'★'.repeat(p.rating)}` : 'Оцінку знято'); } }, '★')));
+      const stars = h('div', { class: 'row rate' }, h('span', { style: 'color:var(--tx2);min-width:70px' }, 'Оцінка'),
+        ...[1, 2, 3, 4, 5].map((r) => h('button', { class: 'ib', style: `font-size:1.375rem;color:${r <= p.rating ? '#fff' : '#555'}`, 'aria-label': `Оцінка ${r}`, onclick: () => { p.rating = p.rating === r ? 0 : r; void this.savePhoto(p); close(); toast(p.rating ? `Оцінка: ${'★'.repeat(p.rating)}` : 'Оцінку знято'); } }, '★')));
       const flags = h('div', { class: 'row' }, h('span', { style: 'color:var(--tx2);min-width:70px' }, 'Прапорець'),
         h('div', { class: 'seg' }, ...([[1, 'Позначено'], [0, 'Немає'], [-1, 'Відхилено']] as [0 | 1 | -1, string][]).map(([v, l]) => h('button', { class: p.flag === v ? 'on' : '', onclick: () => { p.flag = v; void this.savePhoto(p); close(); } }, l))));
       b.append(stars, flags,

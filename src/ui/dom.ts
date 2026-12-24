@@ -95,8 +95,14 @@ export function sheet(title: string, build: (body: HTMLElement, close: () => voi
   const bg = h('div', { class: 'sheetbg' }, body);
   let closed = false;
   // закриття з анімацією (аркуш з'їжджає вниз); під «менше руху» — одразу
+  // Escape (клавіатура на iPad) закриває верхній аркуш
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || closed || e.defaultPrevented) return;
+    if ([...document.querySelectorAll('.sheetbg:not(.closing)')].pop() !== bg) return;
+    e.preventDefault(); close();
+  };
   const close = () => {
-    if (closed) return; closed = true; onClose?.();
+    if (closed) return; closed = true; document.removeEventListener('keydown', onKey); onClose?.();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { bg.remove(); return; }
     // аркуш, що зникає, — лише картинка: недоступний для дотиків і читачів екрана, не плутається з новим
     bg.classList.add('closing'); bg.style.pointerEvents = 'none'; bg.inert = true; bg.setAttribute('aria-hidden', 'true');
@@ -104,6 +110,7 @@ export function sheet(title: string, build: (body: HTMLElement, close: () => voi
     setTimeout(() => bg.remove(), 230);
   };
   bg.addEventListener('pointerdown', (e) => { if (e.target === bg) close(); });
+  document.addEventListener('keydown', onKey);
   build(body, close);
   document.getElementById('app')!.append(bg);
   return { el: bg, body, close };

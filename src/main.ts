@@ -1,6 +1,10 @@
 import './styles.css';
 import './glass.css';
 if (localStorage.getItem('proyavka.solid') === '1') document.documentElement.classList.add('solid');
+import { watchTextScale } from './ui/textscale';
+import { watchSegs } from './ui/segfit';
+watchTextScale();
+watchSegs();
 import { App } from './ui/app';
 import { Renderer } from './gl/renderer';
 import * as R from './core/recipe';

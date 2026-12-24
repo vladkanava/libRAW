@@ -120,7 +120,7 @@ export function openSavePreset(ed: Editor, existing?: Preset) {
       const sel = defaultGroupSelection();
       if (existing) for (const g of GROUPS) sel[g.id] = existing.groups.includes(g.id);
       b.append(h('div', { class: 'row' }, name), h('div', { class: 'row' }, h('span', { style: 'color:var(--tx2)' }, 'Папка'), folder, dl),
-        h('h3', { style: 'font-size:14px;color:var(--tx2)' }, 'Що зберегти'), groupChecklist(sel),
+        h('h3', { style: 'font-size:0.875rem;color:var(--tx2)' }, 'Що зберегти'), groupChecklist(sel),
         h('div', { class: 'acts' }, h('button', { class: 'txtbtn', onclick: close }, 'Скасувати'),
           h('button', { class: 'txtbtn primary', 'data-testid': 'save-preset-ok', onclick: async () => {
             const nm = name.value.trim(); if (!nm) { name.focus(); toast('Вкажіть назву', true); return; }
@@ -154,7 +154,7 @@ function managePreset(ed: Editor, p: Preset) {
 
 export function reportView(rep: ImportReport): HTMLElement {
   const sec = (t: string, a: string[]) => (a.length ? h('div', null, h('b', null, `${t} (${a.length}):`), h('div', null, a.join('; '))) : null);
-  return h('div', { class: 'report', style: 'margin:8px 0;padding-bottom:8px;border-bottom:1px solid #333' }, h('b', { style: 'font-size:15px' }, rep.name),
+  return h('div', { class: 'report', style: 'margin:8px 0;padding-bottom:8px;border-bottom:1px solid #333' }, h('b', { style: 'font-size:0.9375rem' }, rep.name),
     sec('Перенесено', rep.applied), sec('Не підтримується', rep.unsupported), sec('Службові поля (на фото не впливають)', rep.ignored));
 }
 
