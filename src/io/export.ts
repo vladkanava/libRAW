@@ -117,7 +117,7 @@ export async function exportImage(ren: Renderer, r: Recipe, blob: Blob | null, n
     bytes = jpegInsert(enc, exif, icc); type = 'image/jpeg'; ext = 'jpg';
   } else if (o.format === 'png') {
     const enc = await encodeInWorker('png', W, H, px.buffer as ArrayBuffer, 0);
-    bytes = pngInsert(enc, exif, icc, (d) => zlibSync(d, { level: 9 })); type = 'image/png'; ext = 'png';
+    bytes = pngInsert(enc, exif, icc, (d) => zlibSync(d, { level: 9 }), o.space === 'p3' ? 'Display P3' : 'sRGB'); type = 'image/png'; ext = 'png';
   } else {
     const { encodeTiff } = await import('./tiff');
     bytes = encodeTiff(px, W, H, icc, exif); type = 'image/tiff'; ext = 'tif';

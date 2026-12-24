@@ -134,10 +134,10 @@ function pngChunk(type: string, data: Uint8Array): Uint8Array {
 }
 
 /** Вставити iCCP та eXIf після IHDR у PNG. zlib — функція стиснення. */
-export function pngInsert(png: Uint8Array, exif: Uint8Array | null, icc: Uint8Array | null, zlib: (d: Uint8Array) => Uint8Array): Uint8Array {
+export function pngInsert(png: Uint8Array, exif: Uint8Array | null, icc: Uint8Array | null, zlib: (d: Uint8Array) => Uint8Array, iccName = 'Display P3'): Uint8Array {
   const chunks: Uint8Array[] = [];
   if (icc) {
-    const name = new TextEncoder().encode('Display P3');
+    const name = new TextEncoder().encode(iccName); // назва профілю — та, що всередині (sRGB чи Display P3)
     const comp = zlib(icc);
     const d = new Uint8Array(name.length + 2 + comp.length);
     d.set(name, 0); d[name.length] = 0; d[name.length + 1] = 0; d.set(comp, name.length + 2);

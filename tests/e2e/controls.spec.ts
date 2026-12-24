@@ -106,7 +106,7 @@ test('прев\'ю під час руху повзунка — без ривкі
   const b = await track(page, 'Експозиція');
   const y = b.y + b.height / 2;
   await page.mouse.move(b.x + b.width / 2, y); await page.mouse.down();
-  for (let i = 1; i <= 40; i++) await page.mouse.move(b.x + b.width / 2 + i * 3, y);
+  for (let i = 1; i <= 40; i++) { await page.mouse.move(b.x + b.width / 2 + i * 3, y); await page.waitForTimeout(16); } // палець ~60 Гц
   await page.mouse.up(); await page.waitForTimeout(500);
   const r = await page.evaluate(() => { const w = window as any; return { frames: w.__frames, moves: w.__moves, raf: w.__raf }; });
   console.log('рухів', r.moves, 'кадрів рендера', r.frames, 'кадрів екрана', r.raf);
