@@ -20,6 +20,7 @@ const P: Record<string, string> = {
   undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 010 12',
   undo2: 'M9 6L4 11l5 5M4 11h11a5 5 0 010 10h-3',
   redo2: 'M15 6l5 5-5 5M20 11H9a5 5 0 000 10h3',
+  compare: 'M12 3v18M12 5H5a1 1 0 00-1 1v12a1 1 0 001 1h7M15 5h4a1 1 0 011 1v12a1 1 0 01-1 1h-4M15 9l2-2M15 13l4-4M15 17l4-4',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   share: 'M12 3v12M7 8l5-5 5 5M5 13v7h14v-7',
   plus: 'M12 5v14M5 12h14',

@@ -79,6 +79,8 @@ export class Slider {
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       id = -1; this.el.classList.remove('fine', 'drag');
+      // жест забрав браузер (вертикальна прокрутка панелі) — нічого не змінюємо
+      if (e.type === 'pointercancel') { if (moved) this.o.onCommit(this.value); else lastTap = 0; return; }
       if (!moved) {
         // одиночний дотик по треку: переміщення до точки (лише після паузи, щоб не заважати подвійному)
         const rect = tr.getBoundingClientRect();

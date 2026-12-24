@@ -203,4 +203,5 @@ import { healPanel } from './healPanel';
 import { PROFILES } from '../core/profiles';
 import { geometryPanel } from './geometryPanel';
 import { masksPanel } from './masksPanel';
-export const PANELS: PanelDef[] = [presetsPanel, cropPanel, geometryPanel, lightPanel, curvesPanel, colorPanel, mixerPanel, gradingPanel, effectsPanel, detailPanel, masksPanel, healPanel];
+// Порядок — за частотою: найуживаніші під великим пальцем у видимій частині капсули, рідкісні — далі.
+export const PANELS: PanelDef[] = [presetsPanel, lightPanel, colorPanel, cropPanel, healPanel, masksPanel, curvesPanel, effectsPanel, detailPanel, mixerPanel, gradingPanel, geometryPanel];

@@ -225,3 +225,15 @@ input:not([type=checkbox]):not([type=range]):not(.num), select { min-height: 44p
 .has-pill.dragging > button:active { transform: none; }
 /* Скло лише одним шаром: елементи всередині скляного аркуша/капсули чи непрозорої панелі не розмивають ще раз */
 :is(.sheet, .panel, .tabs, .heal-hint, .toast, .top .ib) :is(.glass, .seg, .chip, .txtbtn, .badge, .ib) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* повзунок: вертикальний жест на треку прокручує панель; зона дотику треку — 44 pt */
+.sl .tr { touch-action: pan-y; }
+.sl .tr::before { content: ''; position: absolute; left: -6px; right: -6px; top: -7px; bottom: -7px; }
+/* «До/після» — праворуч унизу на фото, у зоні великого пальця */
+.quick.quick-r { left: auto; right: calc(var(--sr) + 10px); }
+.quick .ib.on { background: rgba(255, 255, 255, .9); color: #111; }
+.quick-r .ib[disabled] { opacity: 0; }
+/* Єдина система: усі кнопки-«пігулки» — радіус = половина висоти; поля — 12; підказки — один розмір (13, як footnote) */
+.chip { border-radius: 22px; }
+input:not([type=checkbox]):not([type=range]), select, textarea { border-radius: 12px; padding: 10px 12px; background: rgba(118, 118, 128, .24); border: .5px solid rgba(255, 255, 255, .10); }
+.sl input.num { padding: 4px 8px; border-radius: 10px; }
+.hint, .report { font-size: 0.8125rem; line-height: 1.4; }

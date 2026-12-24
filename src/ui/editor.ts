@@ -2,7 +2,7 @@
 import { h, ib, icon, toast, sheet, confirmSheet } from './dom';
 import { Slider } from './slider';
 import { Renderer, type View } from '../gl/renderer';
-import { cloneRecipe, defaultRecipe, normalizeRecipe, type Recipe } from '../core/recipe';
+import { cloneRecipe, defaultRecipe, isDefault, normalizeRecipe, type Recipe } from '../core/recipe';
 import { getPath, setPath } from '../core/path';
 import { decodeProxy } from '../io/decode';
 import type { Photo } from '../store/db';
@@ -38,7 +38,7 @@ export class Editor {
   dragging = false; before = false; showClip = false; showHist = true;
   maskShow: number | null = null;
   private raf = 0; private histT = 0; private saveT = 0; private enterT = 0;
-  undoBtn!: HTMLButtonElement; redoBtn!: HTMLButtonElement; qUndo!: HTMLButtonElement; qRedo!: HTMLButtonElement;
+  undoBtn!: HTMLButtonElement; redoBtn!: HTMLButtonElement; qUndo!: HTMLButtonElement; qRedo!: HTMLButtonElement; cmpBtn!: HTMLButtonElement;
   overlayDraw: ((ctx: CanvasRenderingContext2D) => void) | null = null;
   stageHandler: { down?(e: PointerEvent, p: [number, number]): boolean; move?(e: PointerEvent, p: [number, number]): void; up?(e: PointerEvent, p: [number, number]): void; cancel?(): void } | null = null;
   onRecipeChange: (() => void) | null = null;
@@ -67,7 +67,16 @@ export class Editor {
     this.qUndo = ib('undo2', 'Крок назад', () => this.undo()); this.qRedo = ib('redo2', 'Крок уперед', () => this.redo());
     const quick = h('div', { class: 'quick' }, this.qUndo, this.qRedo);
     quick.addEventListener('pointerdown', (e) => e.stopPropagation()); // не починати жест сцени
-    this.stage.append(quick);
+    // «До/після»: утримувати — оригінал (як у Фото); з клавіатури/VoiceOver — перемикання
+    this.cmpBtn = ib('compare', 'До/після: утримуйте, щоб побачити оригінал', () => { if (!cmpHeld) { this.showBefore(!this.before); this.cmpBtn.setAttribute('aria-pressed', String(this.before)); } });
+    this.cmpBtn.setAttribute('aria-pressed', 'false');
+    let cmpHeld = false;
+    this.cmpBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (this.cmpBtn.disabled) return; cmpHeld = true; this.cmpBtn.setPointerCapture(e.pointerId); this.showBefore(true); this.cmpBtn.classList.add('on'); });
+    const cmpUp = () => { if (!cmpHeld) return; this.showBefore(false); this.cmpBtn.classList.remove('on'); setTimeout(() => { cmpHeld = false; }, 0); };
+    this.cmpBtn.addEventListener('pointerup', cmpUp); this.cmpBtn.addEventListener('pointercancel', cmpUp);
+    this.cmpBtn.addEventListener('contextmenu', (e) => e.preventDefault()); // довге натискання на iOS не відкриває меню
+    const quickR = h('div', { class: 'quick quick-r' }, this.cmpBtn);
+    this.stage.append(quick, quickR);
     const top = h('div', { class: 'top' },
       ib('back', 'До бібліотеки', () => this.close()),
       h('div', { class: 'sp' }),
@@ -233,7 +242,7 @@ export class Editor {
   undo() { if (this.hi > 0) { const l = this.history[this.hi].label; this.hi--; this.recipe = cloneRecipe(this.history[this.hi].r); this.afterJump(); toast('Скасовано: ' + l, false, 1400); } }
   redo() { if (this.hi < this.history.length - 1) { this.hi++; this.recipe = cloneRecipe(this.history[this.hi].r); this.afterJump(); toast('Повторено: ' + this.history[this.hi].label, false, 1400); } }
   private afterJump() { if (this.ren) void ensureLut(this.ren, this.recipe).then((c) => c && this.requestRender()); this.updateUndo(); this.refreshPanel(); this.requestRender(); this.scheduleSave(); this.onRecipeChange?.(); }
-  updateUndo() { this.undoBtn.disabled = this.qUndo.disabled = this.hi <= 0; this.redoBtn.disabled = this.qRedo.disabled = this.hi >= this.history.length - 1; }
+  updateUndo() { this.undoBtn.disabled = this.qUndo.disabled = this.hi <= 0; this.redoBtn.disabled = this.qRedo.disabled = this.hi >= this.history.length - 1; this.cmpBtn.disabled = isDefault(this.recipe); }
   openHistory() {
     sheet('Історія', (b, close) => {
       this.history.map((x, i) => ({ x, i })).reverse().forEach(({ x, i }) => {
