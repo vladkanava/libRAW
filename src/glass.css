@@ -191,7 +191,8 @@ input:not([type=checkbox]):not([type=range]):not(.num), select { min-height: 44p
 .toast { width: max-content; max-width: calc(100% - var(--sl) - var(--sr) - 32px); text-align: center; } /* довге повідомлення — широке, а не вузька колонка */
 .fab, .txtbtn, .chip, .seg button { white-space: nowrap; } /* підписи кнопок — в один рядок */
 /* сегменти: якщо зі збільшеним шрифтом не вміщаються — прокручуються, а не обрізаються краєм панелі */
-.seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.seg { max-width: 100%; }
+.seg.scroll { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; } /* лише коли варіанти не вміщаються */
 .seg::-webkit-scrollbar { display: none; }
 .seg button { flex: none; }
 .row.rate { flex-wrap: nowrap; }
@@ -199,3 +200,28 @@ input:not([type=checkbox]):not([type=range]):not(.num), select { min-height: 44p
 .seg.ovf-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
 .seg.ovf-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
 .seg.ovf-l.ovf-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+
+/* «Рідка» пігулка вибору (pill.ts): одна на сегмент/капсулу, перетікає між варіантами і тягнеться пальцем */
+.seg, .tabs { position: relative; }
+.tabs { position: absolute; } /* капсула лишається плаваючою */
+.pill { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; border-radius: 19px; transform-origin: center;
+  transition: transform .5s var(--spring), width .5s var(--spring), height .3s ease, background-color .2s ease, box-shadow .2s ease; will-change: transform; }
+.pill.none { opacity: 0; }
+.pill.instant { transition: none !important; }
+.seg > .pill { background: #f2f2f7; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+.tabs > .pill { border-radius: 26px; background: rgba(255, 255, 255, .14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18); }
+.has-pill > button { position: relative; z-index: 1; }
+.seg.has-pill > button.on { background: transparent; box-shadow: none; }
+.tabs.has-pill > .tab::before { display: none; }
+/* під пальцем: пігулка «піднімається» й стає прозорішою лінзою, варіант під нею підсвічується */
+.pill.lifted { transition: width .3s var(--spring), background-color .2s ease, box-shadow .2s ease; } /* під пальцем — 1:1, без запізнення */
+.seg > .pill.lifted { background: rgba(255, 255, 255, .16); box-shadow: 0 8px 22px rgba(0, 0, 0, .38), inset 0 0 0 1px rgba(255, 255, 255, .38), inset 0 1px 1px rgba(255, 255, 255, .55), inset 0 -2px 6px rgba(255, 255, 255, .10); } /* піднята — прозора лінза з яскравим обідком */
+.tabs > .pill.lifted { background: rgba(255, 255, 255, .22); box-shadow: 0 6px 18px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .3); }
+.seg.dragging > button { color: var(--tx2); }
+.seg.dragging > button.under { color: #fff; }
+.tabs.dragging > .tab { color: var(--tx2); }
+.tabs.dragging > .tab.under { color: var(--tint); }
+.seg > button.on, .tabs > .tab.on { touch-action: none; } /* вибраний варіант тягнеться, а не прокручує */
+.has-pill.dragging > button:active { transform: none; }
+/* Скло лише одним шаром: елементи всередині скляного аркуша/капсули чи непрозорої панелі не розмивають ще раз */
+:is(.sheet, .panel, .tabs, .heal-hint, .toast, .top .ib) :is(.glass, .seg, .chip, .txtbtn, .badge, .ib) { -webkit-backdrop-filter: none; backdrop-filter: none; }
